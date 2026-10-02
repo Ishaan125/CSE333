@@ -6,6 +6,25 @@
 #include <stdlib.h>
 
 // Function to estimate the value of Pi using the series expansion
+double pi(int n);
+
+// Main function to handle command line arguments and call the pi function
+int main(int argc, char* argv[]) {
+    if (argc != 2) {
+        fprintf(stderr, "Error: Invalid number of arguments.\n");
+        return EXIT_FAILURE;
+    }
+    char extra;
+    int n;
+    // Validate the input argument to check if it is a non-negative integer
+    if (sscanf(argv[1], "%d%c", &n, &extra) != 1 || n < 0) {
+        fprintf(stderr, "Error: Argument must be a non-negative integer.\n");
+        return EXIT_FAILURE;
+    }
+    printf("Our estimate of Pi is %.20f\n", pi(n));
+    return EXIT_SUCCESS;
+}
+
 double pi(int n) {
     double total = 3.0;
     double sign = 1.0;
@@ -17,21 +36,4 @@ double pi(int n) {
         sign = -sign;
     }
     return total;
-}
-
-// Main function to handle command line arguments and call the pi function
-int main(int argc, char* argv[]) {
-    if (argc != 2) {
-        fprintf(stderr, "Error: Invalid number of arguments.\n");
-        return EXIT_FAILURE;
-    }
-    char extra;
-    int n;
-    // Validate the input argument to check if it is a positive integer
-    if (sscanf(argv[1], "%d%c", &n, &extra) != 1 || n < 0) {
-        fprintf(stderr, "Error: Argument must be a positive integer.\n");
-        return EXIT_FAILURE;
-    }
-    printf("Our estimate of Pi is %.20f\n", pi(n));
-    return EXIT_SUCCESS;
 }
