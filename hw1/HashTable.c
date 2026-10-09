@@ -141,8 +141,20 @@ bool HashTable_Insert(HashTable* table,
   // and optionally remove a key within a chain, rather than putting
   // all that logic inside here.  You might also find that your helper
   // can be reused in steps 2 and 3.
-
-  return 0;  // you may need to change this return value
+  if (HashTable_Find(table, new_kv.key, old_kv)) {
+    // Key already exists, replace.
+    old_kv->value = new_kv.value;
+    return true;  // old key-value pair was replaced.
+  } 
+  else {
+    // Key doesn't exist, need new key-value pair.
+    HTKeyValue_t* kv_copy = (HTKeyValue_t*) malloc(sizeof(HTKeyValue_t));
+    Verify333(kv_copy != NULL);
+    *kv_copy = new_kv;  // Copy the new key-value pair.
+    LinkedList_Append(chain, (LLPayload_t)kv_copy);
+    table->num_elements++;
+    return false;  // new key-value pair was inserted.
+  }
 }
 
 bool HashTable_Find(HashTable* table,
@@ -151,6 +163,22 @@ bool HashTable_Find(HashTable* table,
   Verify333(table != NULL);
 
   // STEP 2: implement HashTable_Find.
+
+  for (int i = 0; i < table->num_buckets; i++) {
+    LinkedList* chain = table->buckets[i];
+    LLIterator* iter = LLIterator_Allocate(chain);
+    while (LLIterator_IsValid(iter)) {
+      HTKeyValue_t* current_kv;
+      LLIterator_Get(iter, (LLPayload_t*)&current_kv);
+      if (current_kv->key == key) {
+        *kv = *current_kv;  // Copy the found key-value pair to kv
+        LLIterator_Free(iter);
+        return true;  // Key found
+      }
+      LLIterator_Next(iter);
+    }
+    LLIterator_Free(iter);
+  }
 
   return false;  // you may need to change this return value
 }
