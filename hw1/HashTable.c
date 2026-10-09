@@ -277,8 +277,23 @@ bool HTIterator_Next(HTIterator* iter) {
   Verify333(iter != NULL);
 
   // STEP 5: implement HTIterator_Next.
-
-  return true;  // you may need to change this return value
+  if (!HTIterator_IsValid(iter)) {
+    return false;  // Iterator is invalid
+  }
+  if (LLIterator_Next(iter->bucket_it)) {
+    return true;  // Moved to next element in the current bucket
+  }
+  while (++iter->bucket_idx < iter->ht->num_buckets) {
+    if (LinkedList_NumElements(iter->ht->buckets[iter->bucket_idx]) > 0) {
+      LLIterator_Free(iter->bucket_it);
+      iter->bucket_it = LLIterator_Allocate(iter->ht->buckets[iter->bucket_idx]);
+      return true;  // Moved to the first element in the next non-empty bucket
+    }
+  }
+  iter->bucket_idx = INVALID_IDX;  // No more buckets to iterate
+  LLIterator_Free(iter->bucket_it);
+  iter->bucket_it = NULL;
+  return false;  // Iterator is now invalid
 }
 
 bool HTIterator_Get(HTIterator* iter, HTKeyValue_t* kv) {
@@ -286,7 +301,12 @@ bool HTIterator_Get(HTIterator* iter, HTKeyValue_t* kv) {
 
   // STEP 6: implement HTIterator_Get.
 
-  return true;  // you may need to change this return value
+  Verify333(HTIterator_IsValid(iter));  // Iterator must be valid
+  if (iter->bucket_it == NULL) {
+    return false;  // No valid bucket iterator
+  }
+  LLIterator_Get(iter->bucket_it, (LLPayload_t*)kv);
+  return true;
 }
 
 bool HTIterator_Remove(HTIterator* iter, HTKeyValue_t* kv) {
