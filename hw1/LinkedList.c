@@ -83,10 +83,10 @@ void LinkedList_Push(LinkedList* list, LLPayload_t payload) {
     list->num_elements = 1;
   } else {
     // STEP 3: typical case; list has >=1 elements
-    ln->next = NULL;
-    ln->prev = list->tail;
-    list->tail->next = ln;
-    list->tail = ln;
+    ln->next = list->head;
+    ln->prev = NULL;
+    list->head->prev = ln;
+    list->head = ln;
     list->num_elements++;
   }
 }
@@ -101,8 +101,22 @@ bool LinkedList_Pop(LinkedList* list, LLPayload_t* payload_ptr) {
   // and (b) the general case of a list with >=2 elements in it.
   // Be sure to call free() to deallocate the memory that was
   // previously allocated by LinkedList_Push().
+  if (list->num_elements == 0) {
+    return false;  // List is empty, cannot pop
+  }
+  free_payload_function(list->tail->payload);
+  if (list->num_elements == 1) {
+    free(list->tail);
+    list->head = list->tail = NULL;
+  } 
+  else {
+    list->tail = list->tail->prev;
+    free(list->tail->next);
+    list->tail->next = NULL;
+  }
 
-  return true;  // you may need to change this return value
+  list->num_elements--;
+  return true;
 }
 
 void LinkedList_Append(LinkedList* list, LLPayload_t payload) {
@@ -111,6 +125,19 @@ void LinkedList_Append(LinkedList* list, LLPayload_t payload) {
   // STEP 5: implement LinkedList_Append.  It's kind of like
   // LinkedList_Push, but obviously you need to add to the end
   // instead of the beginning.
+
+  LinkedListNode* ln = (LinkedListNode*) malloc(sizeof(LinkedListNode));
+  Verify333(ln != NULL);
+  ln->payload = payload;
+  ln->next = NULL;
+  ln->prev = list->tail;
+  if (list->tail != NULL) {
+    list->tail->next = ln;
+  } else {
+    list->head = ln;
+  }
+  list->tail = ln;
+  list->num_elements++;
 }
 
 void LinkedList_Sort(LinkedList* list, bool ascending,
@@ -187,7 +214,12 @@ bool LLIterator_Next(LLIterator* iter) {
   // Note that if the iterator is already at the last node,
   // you should move the iterator past the end of the list
 
-  return true;  // you may need to change this return value
+  if (iter->node->next != NULL) {
+    iter->node = iter->node->next;
+    return true;
+  }
+  iter->node = NULL;  // Move past the end of the list
+  return false;
 }
 
 void LLIterator_Get(LLIterator* iter, LLPayload_t* payload) {
@@ -217,7 +249,36 @@ bool LLIterator_Remove(LLIterator* iter,
   // the iterator is pointing to, and also free any LinkedList
   // data structure element as appropriate.
 
+  payload_free_function(iter->node->payload);
+  // The list becomes empty after deleting.
+  if (iter->node == iter->list->head && iter->node == iter->list->tail) {
+    free(iter->node);
+    iter->list->head = NULL;
+    iter->list->tail = NULL;
+    iter->node = NULL;
+  }
+  // The iterator points at the head.
+  else if (iter->node == iter->list->head) {
+    iter->list->head = iter->node->next;
+    iter->list->head->prev = NULL;
+    free(iter->node);
+    iter->node = iter->list->head;  // Move to the new head
+  }
+  else if (iter->node == iter->list->tail) {
+    iter->list->tail = iter->node->prev;
+    iter->list->tail->next = NULL;
+    free(iter->node);
+    iter->node = NULL; // Move past the end of the list
+  }
+  else {
+    iter->node->prev->next = iter->node->next;
+    iter->node->next->prev = iter->node->prev;
+    LinkedListNode* next_node = iter->node->next;
+    free(iter->node);
+    iter->node = next_node;  // Move to the next node
+  }
 
+  iter->list->num_elements--;
   return true;  // you may need to change this return value
 }
 
@@ -231,7 +292,21 @@ bool LLSlice(LinkedList* list, LLPayload_t* payload_ptr) {
 
   // STEP 8: implement LLSlice.
 
-  return true;  // you may need to change this return value
+  if (list->num_elements == 0) {
+    return false;  // List is empty, cannot slice
+  }
+  free_payload_function(list->tail->payload);
+  if (list->num_elements == 1) {
+    free(list->tail);
+    list->head = list->tail = NULL;
+  }
+  else {
+    list->tail = list->tail->prev;
+    free(list->tail->next);
+    list->tail->next = NULL;
+  }
+
+  return true;
 }
 
 void LLIteratorRewind(LLIterator* iter) {
