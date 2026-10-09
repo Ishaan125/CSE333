@@ -205,7 +205,7 @@ bool HashTable_Remove(HashTable* table,
     HTKeyValue_t* current_kv;
     LLIterator_Get(iter, (LLPayload_t*)&current_kv);
     if (current_kv->key == key) {
-      LinkedList_Remove(chain, (LLPayload_t)current_kv);
+      LinkedList_Free(chain, (LLPayloadFreeFnPtr)free);
       table->num_elements--;
       LLIterator_Free(iter);
       return true;  // Key found

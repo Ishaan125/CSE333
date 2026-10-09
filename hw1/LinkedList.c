@@ -104,7 +104,6 @@ bool LinkedList_Pop(LinkedList* list, LLPayload_t* payload_ptr) {
   if (list->num_elements == 0) {
     return false;  // List is empty, cannot pop
   }
-  free_payload_function(list->tail->payload);
   if (list->num_elements == 1) {
     free(list->tail);
     list->head = list->tail = NULL;
@@ -295,7 +294,6 @@ bool LLSlice(LinkedList* list, LLPayload_t* payload_ptr) {
   if (list->num_elements == 0) {
     return false;  // List is empty, cannot slice
   }
-  free_payload_function(list->tail->payload);
   if (list->num_elements == 1) {
     free(list->tail);
     list->head = list->tail = NULL;
