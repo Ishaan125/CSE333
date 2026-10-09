@@ -164,23 +164,27 @@ bool HashTable_Find(HashTable* table,
 
   // STEP 2: implement HashTable_Find.
 
-  for (int i = 0; i < table->num_buckets; i++) {
-    LinkedList* chain = table->buckets[i];
-    LLIterator* iter = LLIterator_Allocate(chain);
-    while (LLIterator_IsValid(iter)) {
-      HTKeyValue_t* current_kv;
-      LLIterator_Get(iter, (LLPayload_t*)&current_kv);
-      if (current_kv->key == key) {
-        *kv = *current_kv;  // Copy the found key-value pair to kv
-        LLIterator_Free(iter);
-        return true;  // Key found
-      }
-      LLIterator_Next(iter);
-    }
-    LLIterator_Free(iter);
+  int bucket = HashKeyToBucketNum(table, key);
+  LinkedList* chain = table->buckets[bucket];
+
+  if (chain == NULL) {
+    return false;  // No chain for this bucket
   }
 
-  return false;  // you may need to change this return value
+  LLIterator* iter = LLIterator_Allocate(chain);
+  while (LLIterator_IsValid(iter)) {
+    HTKeyValue_t* current_kv;
+    LLIterator_Get(iter, (LLPayload_t*)&current_kv);
+    if (current_kv->key == key) {
+      *kv = *current_kv;  // Copy the found key-value pair to kv
+      LLIterator_Free(iter);
+      return true;  // Key found
+    }
+    LLIterator_Next(iter);
+  }
+
+  LLIterator_Free(iter);
+  return false;  // Key not found
 }
 
 bool HashTable_Remove(HashTable* table,
@@ -189,8 +193,28 @@ bool HashTable_Remove(HashTable* table,
   Verify333(table != NULL);
 
   // STEP 3: implement HashTable_Remove.
+  if (!HashTable_Find(table, key, kv)) {
+    return false;  // Key not found
+  }
 
-  return 0;  // you may need to change this return value
+  int bucket = HashKeyToBucketNum(table, key);
+  LinkedList* chain = table->buckets[bucket];
+
+  LLIterator* iter = LLIterator_Allocate(chain);
+  while (LLIterator_IsValid(iter)) {
+    HTKeyValue_t* current_kv;
+    LLIterator_Get(iter, (LLPayload_t*)&current_kv);
+    if (current_kv->key == key) {
+      LinkedList_Remove(chain, (LLPayload_t)current_kv);
+      table->num_elements--;
+      LLIterator_Free(iter);
+      return true;  // Key found
+    }
+    LLIterator_Next(iter);
+  }
+
+  LLIterator_Free(iter);
+  return false;  // Key not found
 }
 
 
@@ -243,7 +267,10 @@ bool HTIterator_IsValid(HTIterator* iter) {
 
   // STEP 4: implement HTIterator_IsValid.
 
-  return true;  // you may need to change this return value
+  if (iter->bucket_idx == INVALID_IDX || iter->bucket_it == NULL) {
+    return false;  // Iterator is invalid
+  }
+  return true;
 }
 
 bool HTIterator_Next(HTIterator* iter) {
