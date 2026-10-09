@@ -47,6 +47,14 @@ void LinkedList_Free(LinkedList* list,
   // (using the payload_free_function supplied as an argument) and
   // the nodes themselves.
 
+  LinkedListNode* current = list->head;
+  while (current != NULL) {
+    LinkedListNode* next_node = current->next;
+    payload_free_function(current->payload);
+    free(current);
+    current = next_node;
+  }
+
   // free the LinkedList
   free(list);
 }
@@ -75,6 +83,11 @@ void LinkedList_Push(LinkedList* list, LLPayload_t payload) {
     list->num_elements = 1;
   } else {
     // STEP 3: typical case; list has >=1 elements
+    ln->next = NULL;
+    ln->prev = list->tail;
+    list->tail->next = ln;
+    list->tail = ln;
+    list->num_elements++;
   }
 }
 
