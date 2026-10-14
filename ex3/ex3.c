@@ -3,31 +3,35 @@
 // email: ishaan03@uw.edu
 // Copyright 2026, Ishaan Srivastava
 
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "Point3d.h"
 
-// Main function to demonstrate the usage of Point3d functions
-int main(int argc, char* argv[]) {
-    // Allocate a new Point3d
-    Point3d* point = Point3d_Allocate(1, 2, 3);
-    if (point == NULL) {
-        fprintf(stderr, "Failed to allocate Point3d\n");
-        return 1;
-    }
+// Main function to show the usage of the Point3d functions
+int main(void) {
+  // Allocate a new Point3d
+  Point3d* point = Point3d_Allocate(1, 2, 3);
+  if (point == NULL) {
+    fprintf(stderr, "Failed to allocate Point3d\n");
+    return EXIT_FAILURE;
+  }
+  assert(point->x == 1 && point->y == 2 && point->z == 3);
 
-    // Scale the point
-    Point3d_Scale(point, 2);
+  // Scale the point
+  Point3d_Scale(point, 2);
+  assert(point->x == 2 && point->y == 4 && point->z == 6);
 
-    // Get the origin
-    Point3d origin = Point3d_GetOrigin();
+  // Get the origin
+  Point3d origin = Point3d_GetOrigin();
+  assert(origin.x == 0 && origin.y == 0 && origin.z == 0);
 
-    // Print the results
-    printf("Point: (%d, %d, %d)\n", point->x, point->y, point->z);
-    printf("Origin: (%d, %d, %d)\n", origin.x, origin.y, origin.z);
+  // Test scaling a NULL pointer (shouldn't crash)
+  Point3d_Scale(NULL, 5);
 
-    // Free the allocated memory
-    free(point);
+  // Free the allocated memory
+  free(point);
 
-    return 0;
+  printf("All tests passed!\n");
+  return EXIT_SUCCESS;
 }
