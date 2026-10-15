@@ -122,30 +122,19 @@ int HashTable_NumElements(HashTable* table) {
   return table->num_elements;
 }
 
-HTKeyValue_t* HashTable_FindKeyVal(HashTable* table,
-                    HTKey_t key) {
-  Verify333(table != NULL);
+static LLIterator* FindInChain(LinkedList* chain, HTKey_t key) {
+  LLIterator* it = LLIterator_Allocate(chain);
+  Verify333(it != NULL);
 
-  int bucket = HashKeyToBucketNum(table, key);
-  LinkedList* chain = table->buckets[bucket];
-
-  if (chain == NULL) {
-    return NULL;  // No chain for this bucket
-  }
-
-  LLIterator* iter = LLIterator_Allocate(chain);
-  while (LLIterator_IsValid(iter)) {
-    HTKeyValue_t* current_kv;
-    LLIterator_Get(iter, (LLPayload_t*)&current_kv);
-    if (current_kv->key == key) {
-      LLIterator_Free(iter);
-      return current_kv;  // Key found
+  while (LLIterator_IsValid(it)) {
+    HTKeyValue_t* curr_kv;
+    LLIterator_Get(it, (LLPayload_t*)&curr_kv);
+    if (curr_kv->key == key) {
+      return it;
     }
-    LLIterator_Next(iter);
+    LLIterator_Next(it);
   }
-
-  LLIterator_Free(iter);
-  return NULL;  // Key not found
+  return it;  // Iterator is invalid, key not found.
 }
 
 bool HashTable_Insert(HashTable* table,
@@ -167,21 +156,24 @@ bool HashTable_Insert(HashTable* table,
   // and optionally remove a key within a chain, rather than putting
   // all that logic inside here.  You might also find that your helper
   // can be reused in steps 2 and 3.
-  HTKeyValue_t* found_kv = HashTable_FindKeyVal(table, new_kv.key);
-  if (found_kv != NULL) {
+  LLIterator* it = FindInChain(chain, new_kv.key);
+  if (LLIterator_IsValid(it)) {
     // Key already exists, replace.
+    HTKeyValue_t* found_kv;
+    LLIterator_Get(it, (LLPayload_t*)&found_kv);
     *old_kv = *found_kv;
     *found_kv = new_kv;
+    LLIterator_Free(it);
     return true;  // old key-value pair was replaced.
-  } else {
-    // Key doesn't exist, need new key-value pair.
-    HTKeyValue_t* kv_copy = (HTKeyValue_t*) malloc(sizeof(HTKeyValue_t));
-    Verify333(kv_copy != NULL);
-    *kv_copy = new_kv;  // Copy the new key-value pair.
-    LinkedList_Append(chain, (LLPayload_t)kv_copy);
-    table->num_elements++;
-    return false;  // new key-value pair was inserted.
   }
+  // Key doesn't exist, need new key-value pair.
+  LLIterator_Free(it);
+  HTKeyValue_t* kv_copy = (HTKeyValue_t*) malloc(sizeof(HTKeyValue_t));
+  Verify333(kv_copy != NULL);
+  *kv_copy = new_kv;  // Copy the new key-value pair.
+  LinkedList_Append(chain, (LLPayload_t)kv_copy);
+  table->num_elements++;
+  return false;  // new key-value pair was inserted.
 }
 
 bool HashTable_Find(HashTable* table,
@@ -191,12 +183,20 @@ bool HashTable_Find(HashTable* table,
 
   // STEP 2: implement HashTable_Find.
   Verify333(kv != NULL);
-  HTKeyValue_t* found_kv = HashTable_FindKeyVal(table, key);
-  if (found_kv != NULL) {
-     *kv = *found_kv;  // Copy the found key-value pair to kv
-      return true;  // Key found
+  int bucket = HashKeyToBucketNum(table, key);
+  LinkedList* chain = table->buckets[bucket];
+
+  LLIterator* it = FindInChain(chain, key);
+  if (LLIterator_IsValid(it)) {
+    HTKeyValue_t* found_kv;
+    LLIterator_Get(it, (LLPayload_t*)&found_kv);
+    *kv = *found_kv;
+    LLIterator_Free(it);
+    return true;  // Key found
   }
-  return false;  // Key not found
+
+  LLIterator_Free(it);
+  return false;
 }
 
 bool HashTable_Remove(HashTable* table,
@@ -206,29 +206,23 @@ bool HashTable_Remove(HashTable* table,
 
   // STEP 3: implement HashTable_Remove.
   Verify333(kv != NULL);
-  HTKeyValue_t* found_kv = HashTable_FindKeyVal(table, key);
-  if (found_kv == NULL) {
-    return false;  // Key not found
-  }
-
   int bucket = HashKeyToBucketNum(table, key);
   LinkedList* chain = table->buckets[bucket];
-  *kv = *found_kv;  // Copy the found key-value pair to kv
+  LLIterator* iter = FindInChain(chain, key);
 
   // Remove the key-value pair from the chain
-  LLIterator* iter = LLIterator_Allocate(chain);
-  while (LLIterator_IsValid(iter)) {
+  if (LLIterator_IsValid(iter)) {
     HTKeyValue_t* current_kv;
     LLIterator_Get(iter, (LLPayload_t*)&current_kv);
-    if (current_kv->key == key) {
-      LLIterator_Remove(iter, (LLPayloadFreeFnPtr) free);
-      break;
-    }
-    LLIterator_Next(iter);
+    *kv = *current_kv;  // Copy the key-value pair to the output parameter
+
+    LLIterator_Remove(iter, (LLPayloadFreeFnPtr) free);
+    table->num_elements--;
+    LLIterator_Free(iter);
+    return true;
   }
   LLIterator_Free(iter);
-  table->num_elements--;
-  return true;  // Key found
+  return false;  // Key not found
 }
 
 
@@ -281,7 +275,8 @@ bool HTIterator_IsValid(HTIterator* iter) {
 
   // STEP 4: implement HTIterator_IsValid.
 
-  if (iter->bucket_idx == INVALID_IDX || iter->bucket_it == NULL || !LLIterator_IsValid(iter->bucket_it)) {
+  if (iter->bucket_idx == INVALID_IDX || iter->bucket_it == NULL ||
+    !LLIterator_IsValid(iter->bucket_it)) {
     return false;  // Iterator is invalid
   }
   return true;
@@ -300,7 +295,8 @@ bool HTIterator_Next(HTIterator* iter) {
   while (++iter->bucket_idx < iter->ht->num_buckets) {
     if (LinkedList_NumElements(iter->ht->buckets[iter->bucket_idx]) > 0) {
       LLIterator_Free(iter->bucket_it);
-      iter->bucket_it = LLIterator_Allocate(iter->ht->buckets[iter->bucket_idx]);
+      iter->bucket_it = LLIterator_Allocate(
+        iter->ht->buckets[iter->bucket_idx]);
       return true;  // Moved to the first element in the next non-empty bucket
     }
   }
@@ -316,9 +312,8 @@ bool HTIterator_Get(HTIterator* iter, HTKeyValue_t* kv) {
   // STEP 6: implement HTIterator_Get.
 
   Verify333(kv != NULL);
-  Verify333(HTIterator_IsValid(iter));  // Iterator must be valid
-  if (iter->bucket_it == NULL) {
-    return false;  // No valid bucket iterator
+  if (!HTIterator_IsValid(iter)) {
+    return false;  // Iterator is invalid
   }
   HTKeyValue_t* stored_kv;
   LLIterator_Get(iter->bucket_it, (LLPayload_t*)&stored_kv);
