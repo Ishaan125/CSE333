@@ -104,14 +104,15 @@ bool LinkedList_Pop(LinkedList* list, LLPayload_t* payload_ptr) {
   if (list->num_elements == 0) {
     return false;  // List is empty, cannot pop
   }
+
+  *payload_ptr = list->head->payload;  // Save the payload
   if (list->num_elements == 1) {
-    free(list->tail);
+    free(list->head);
     list->head = list->tail = NULL;
-  } 
-  else {
-    list->tail = list->tail->prev;
-    free(list->tail->next);
-    list->tail->next = NULL;
+  } else {
+    list->head = list->head->next;
+    free(list->head->prev);
+    list->head->prev = NULL;
   }
 
   list->num_elements--;
@@ -130,6 +131,7 @@ void LinkedList_Append(LinkedList* list, LLPayload_t payload) {
   ln->payload = payload;
   ln->next = NULL;
   ln->prev = list->tail;
+
   if (list->tail != NULL) {
     list->tail->next = ln;
   } else {
@@ -248,6 +250,7 @@ bool LLIterator_Remove(LLIterator* iter,
   // the iterator is pointing to, and also free any LinkedList
   // data structure element as appropriate.
 
+  Verify333(payload_free_function != NULL);
   payload_free_function(iter->node->payload);
   // The list becomes empty after deleting.
   if (iter->node == iter->list->head && iter->node == iter->list->tail) {
@@ -255,21 +258,19 @@ bool LLIterator_Remove(LLIterator* iter,
     iter->list->head = NULL;
     iter->list->tail = NULL;
     iter->node = NULL;
-  }
-  // The iterator points at the head.
-  else if (iter->node == iter->list->head) {
+    iter->list->num_elements--;
+    return false;  // List is now empty, iterator is invalid
+  } else if (iter->node == iter->list->head) {
     iter->list->head = iter->node->next;
     iter->list->head->prev = NULL;
     free(iter->node);
     iter->node = iter->list->head;  // Move to the new head
-  }
-  else if (iter->node == iter->list->tail) {
+  } else if (iter->node == iter->list->tail) {
     iter->list->tail = iter->node->prev;
     iter->list->tail->next = NULL;
     free(iter->node);
-    iter->node = NULL; // Move past the end of the list
-  }
-  else {
+    iter->node = iter->list->tail;
+  } else {
     iter->node->prev->next = iter->node->next;
     iter->node->next->prev = iter->node->prev;
     LinkedListNode* next_node = iter->node->next;
@@ -278,7 +279,7 @@ bool LLIterator_Remove(LLIterator* iter,
   }
 
   iter->list->num_elements--;
-  return true;  // you may need to change this return value
+  return true;
 }
 
 
@@ -294,16 +295,17 @@ bool LLSlice(LinkedList* list, LLPayload_t* payload_ptr) {
   if (list->num_elements == 0) {
     return false;  // List is empty, cannot slice
   }
+  *payload_ptr = list->tail->payload;  // Save the payload
   if (list->num_elements == 1) {
-    free(list->tail);
+    free(list->head);
     list->head = list->tail = NULL;
-  }
-  else {
+  } else {
     list->tail = list->tail->prev;
     free(list->tail->next);
     list->tail->next = NULL;
   }
 
+  list->num_elements--;
   return true;
 }
 
