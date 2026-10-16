@@ -122,12 +122,16 @@ int HashTable_NumElements(HashTable* table) {
   return table->num_elements;
 }
 
+// Helper function to find a given key in a given chain and return an iterator
+// pointing to it. If the key is not found, the returned iterator will be
+// invalid. The caller is responsible for freeing the returned iterator.
 static LLIterator* FindInChain(LinkedList* chain, HTKey_t key) {
+  Verify333(chain != NULL);
   LLIterator* it = LLIterator_Allocate(chain);
   Verify333(it != NULL);
 
   while (LLIterator_IsValid(it)) {
-    HTKeyValue_t* curr_kv;
+    HTKeyValue_t* curr_kv;  // Pointer to the current key-value pair
     LLIterator_Get(it, (LLPayload_t*)&curr_kv);
     if (curr_kv->key == key) {
       return it;

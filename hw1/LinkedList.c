@@ -295,12 +295,12 @@ bool LLSlice(LinkedList* list, LLPayload_t* payload_ptr) {
   if (list->num_elements == 0) {
     return false;  // List is empty, cannot slice
   }
-  
+
   LinkedListNode* node_to_pop = list->tail;
   *payload_ptr = node_to_pop->payload;
 
   if (list->num_elements == 1) {
-    list->head = list->tail = NULL;
+    list->head = list->tail = NULL;  // List becomes empty
   } else {
     list->tail = list->tail->prev;
     list->tail->next = NULL;
