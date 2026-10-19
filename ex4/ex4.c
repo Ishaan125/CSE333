@@ -1,10 +1,17 @@
+// Ishaan Srivastava
+// netid: ishaan03
+// email: ishaan03@uw.edu
+// Copyright 2026, Ishaan Srivastava
+
 #include <stdio.h>    // for snprintf
 #include <stdlib.h>   // for EXIT_SUCCESS, NULL
 #include <string.h>   // for strrchr, strcmp, strlen
 #include <stdbool.h>  // for bool
+#include <dirent.h>
 
 #include "ro_file.h"
 
+static const int BUF_SIZE = 512;
 
 /*** HELPER FUNCTION DECLARATIONS ******************************************/
 
@@ -27,6 +34,38 @@ char* Concatenate(char* dirname, char* filename);
  */
 int main(int argc, char* argv[]) {
   // TODO: Write this function
+
+  if (argc != 2) {
+    fprintf(stderr, "Intended usage: %s <directory>\n", argv[0]);
+    exit(EXIT_FAILURE);
+  }
+  DIR* dir = opendir(argv[1]);
+  if (dir == NULL) {
+    fprintf(stderr, "Error opening the directory %s.\n", argv[1]);
+    exit(EXIT_FAILURE);
+  }
+
+  struct dirent* entry;
+  while ((entry = readdir(dir)) != NULL) {
+    if (IsTxtFile(entry->d_name)) {
+      char* full_path = Concatenate(argv[1], entry->d_name);
+      if (full_path == NULL) {
+        continue;
+      }
+      FILE* file = fopen(full_path, "r");
+      if (file != NULL) {
+        char buffer[BUF_SIZE];
+        ssize_t bytes_read;
+        while ((bytes_read = fread(buffer, 1, sizeof(buffer), file)) > 0) {
+          fwrite(buffer, 1, bytes_read, stdout);
+        }
+        fclose(file);
+      }
+      free(full_path);
+    }
+  }
+
+  closedir(dir);
   return EXIT_SUCCESS;
 }
 

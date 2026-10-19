@@ -1,3 +1,8 @@
+// Ishaan Srivastava
+// netid: ishaan03
+// email: ishaan03@uw.edu
+// Copyright 2026, Ishaan Srivastava
+
 #include "ro_file.h"
 
 #include <stdlib.h>
