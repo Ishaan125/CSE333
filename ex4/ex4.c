@@ -33,10 +33,8 @@ char* Concatenate(char* dirname, char* filename);
  *   Eventually reading the files with ro_file module.
  */
 int main(int argc, char* argv[]) {
-  // TODO: Write this function
-
   if (argc != 2) {
-    fprintf(stderr, "Intended usage: %s <directory>\n", argv[0]);
+    fprintf(stderr, "Intended usage is for %s directory\n", argv[0]);
     exit(EXIT_FAILURE);
   }
   DIR* dir = opendir(argv[1]);
@@ -50,16 +48,17 @@ int main(int argc, char* argv[]) {
     if (IsTxtFile(entry->d_name)) {
       char* full_path = Concatenate(argv[1], entry->d_name);
       if (full_path == NULL) {
-        continue;
+        continue;  // Skip this file
       }
-      FILE* file = fopen(full_path, "r");
+      RO_FILE* file = ro_open(full_path);
       if (file != NULL) {
         char buffer[BUF_SIZE];
         ssize_t bytes_read;
-        while ((bytes_read = fread(buffer, 1, sizeof(buffer), file)) > 0) {
+        // Read the file in chunks and write to stdout
+        while ((bytes_read = ro_read(buffer, BUF_SIZE, file)) > 0) {
           fwrite(buffer, 1, bytes_read, stdout);
         }
-        fclose(file);
+        ro_close(file);
       }
       free(full_path);
     }

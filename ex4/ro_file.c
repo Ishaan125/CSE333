@@ -9,6 +9,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
+#include <string.h>
 
 
 /*** INTERNAL DATA TYPES AND CONSTANTS **************************************/
@@ -47,7 +48,6 @@ static ssize_t fill_buffer(RO_FILE* file);
 
 /*** FUNCTION DEFINITIONS ***************************************************/
 
-// TODO: Write this function
 RO_FILE* ro_open(char* filename) {
   // 1. Allocate a new RO_FILE
   RO_FILE* file = malloc(sizeof(RO_FILE));
@@ -112,15 +112,20 @@ off_t ro_tell(RO_FILE* file) {
   return file->buf_pos + file->buf_index;
 }
 
-// TODO: Write this function
 int ro_seek(RO_FILE* file, off_t offset, int whence) {
   // 1. Check validity of arguments, where applicable.
-  if (file == NULL || (whence != SEEK_SET && whence != SEEK_CUR && whence != SEEK_END)) {
+  if (file == NULL || (whence != SEEK_SET &&
+    whence != SEEK_CUR && whence != SEEK_END)) {
     return 1;
   }
 
   // 2. Seek to specified offset from specified whence using lseek.
   //    No need to check if new position is already in our buffer.
+  if (whence == SEEK_CUR) {
+    offset = ro_tell(file) + offset;
+    whence = SEEK_SET;
+  }
+
   off_t new_pos = lseek(file->fd, offset, whence);
   if (new_pos == (off_t) -1) {
     return 1;
@@ -134,7 +139,6 @@ int ro_seek(RO_FILE* file, off_t offset, int whence) {
   return 0;
 }
 
-// TODO: Write this function
 int ro_close(RO_FILE* file) {
   // Clean up all RO_FILE resources, returns non-zero on error
   if (file == NULL) {
@@ -152,23 +156,21 @@ int ro_close(RO_FILE* file) {
 
 /*** STATIC HELPER FUNCTION DEFINITIONS *************************************/
 
-// TODO: Write this function
 size_t flush_buffer(RO_FILE* file, char* out, int amount) {
   // 1. Copy/flush bytes to 'out' starting from the buffer index. The amount
   //    flushed should be the min of 'amount' and the remaining unflushed bytes
   //    in the buffer.
-  size_t bytes_to_flush = (amount < (file->buf_end - file->buf_index)) ? amount : (file->buf_end - file->buf_index);
+  int space = file->buf_end - file->buf_index;
+  size_t bytes_to_flush = (amount < space) ? amount : space;
   memcpy(out, file->buf + file->buf_index, bytes_to_flush);
 
   // 2. Advance buffer index by the number of bytes flushed.
   file->buf_index += bytes_to_flush;
-  file->buf_end -= bytes_to_flush;
 
   // 3. Return the number of bytes flushed.
   return bytes_to_flush;
 }
 
-// TODO: Write this function
 ssize_t fill_buffer(RO_FILE* file) {
   // NOTES:
   // - For maximum buffering benefit, we are "resetting" the buffer and then
@@ -179,12 +181,23 @@ ssize_t fill_buffer(RO_FILE* file) {
   // - You will need to implement a POSIX read loop with all appropriate
   //   return value checking.
 
+  file->buf_pos += file->buf_index;  // Update to reflect the new position
+
+  if (file->buf_index != file->buf_end) {
+    if (lseek(file->fd, file->buf_pos, SEEK_SET) == (off_t)-1) {
+      return -1;
+    }
+  }
+  
   file->buf_index = 0;
   file->buf_end = 0;
-  ssize_t bytes_read = read(file->fd, file->buf, sizeof(file->buf));
-  if (bytes_read < 0) {
-    return -1;
+  ssize_t bytes_read;
+  while ((bytes_read = read(file->fd, file->buf, RO_FILE_BUF_LEN)) == -1) {
+    if (errno != EINTR && errno != EAGAIN) {
+      // A true fatal error occurred
+      return -1;
+    }
   }
-  file->buf_end = bytes_read;
+  file->buf_end = (int)bytes_read;
   return bytes_read;
 }
