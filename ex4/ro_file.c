@@ -50,7 +50,7 @@ static ssize_t fill_buffer(RO_FILE* file);
 
 RO_FILE* ro_open(char* filename) {
   // 1. Allocate a new RO_FILE
-  RO_FILE* file = malloc(sizeof(RO_FILE));
+  RO_FILE* file = (RO_FILE*)malloc(sizeof(RO_FILE));
   if (file == NULL) {
     return NULL;
   }
@@ -63,7 +63,7 @@ RO_FILE* ro_open(char* filename) {
   }
 
   // 3. Allocate the internal buffer
-  file->buf = malloc(RO_FILE_BUF_LEN);
+  file->buf = (char*)malloc(RO_FILE_BUF_LEN);
   if (file->buf == NULL) {
     close(file->fd);
     free(file);
@@ -122,7 +122,7 @@ int ro_seek(RO_FILE* file, off_t offset, int whence) {
   // 2. Seek to specified offset from specified whence using lseek.
   //    No need to check if new position is already in our buffer.
   if (whence == SEEK_CUR) {
-    offset = ro_tell(file) + offset;
+    offset = ro_tell(file) + offset;  // Convert to SEEK_SET
     whence = SEEK_SET;
   }
 
@@ -183,18 +183,19 @@ ssize_t fill_buffer(RO_FILE* file) {
 
   file->buf_pos += file->buf_index;  // Update to reflect the new position
 
+  // Move fd to the correct position if there are unflushed bytes
   if (file->buf_index != file->buf_end) {
     if (lseek(file->fd, file->buf_pos, SEEK_SET) == (off_t)-1) {
       return -1;
     }
   }
-  
+
   file->buf_index = 0;
   file->buf_end = 0;
   ssize_t bytes_read;
   while ((bytes_read = read(file->fd, file->buf, RO_FILE_BUF_LEN)) == -1) {
-    if (errno != EINTR && errno != EAGAIN) {
-      // A true fatal error occurred
+    if ((errno != EINTR && errno != EAGAIN) || bytes_read == 0) {
+      // A fatal error occurred
       return -1;
     }
   }

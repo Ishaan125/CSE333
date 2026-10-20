@@ -3,13 +3,13 @@
 // email: ishaan03@uw.edu
 // Copyright 2026, Ishaan Srivastava
 
+#include "ro_file.h"
+
 #include <stdio.h>    // for snprintf
 #include <stdlib.h>   // for EXIT_SUCCESS, NULL
 #include <string.h>   // for strrchr, strcmp, strlen
 #include <stdbool.h>  // for bool
 #include <dirent.h>
-
-#include "ro_file.h"
 
 static const int BUF_SIZE = 512;
 
@@ -51,21 +51,46 @@ int main(int argc, char* argv[]) {
         continue;  // Skip this file
       }
       RO_FILE* file = ro_open(full_path);
-      if (file != NULL) {
-        char buffer[BUF_SIZE];
-        ssize_t bytes_read;
-        // Read the file in chunks and write to stdout
-        while ((bytes_read = ro_read(buffer, BUF_SIZE, file)) > 0) {
-          fwrite(buffer, 1, bytes_read, stdout);
+      if (file == NULL) {
+        fprintf(stderr, "Error opening file %s.\n", full_path);
+        free(full_path);
+        closedir(dir);
+        return EXIT_FAILURE;
+      }
+      char buffer[BUF_SIZE];
+      ssize_t bytes_read;
+      // Read the file in chunks and write to stdout
+      while ((bytes_read = ro_read(buffer, BUF_SIZE, file)) > 0) {
+        if (fwrite(buffer, 1, bytes_read, stdout) != bytes_read) {
+          free(full_path);
+          ro_close(file);
+          closedir(dir);
+          fprintf(stderr, "Error writing to stdout.\n");
+          exit(EXIT_FAILURE);
         }
+      }
+      if (bytes_read < 0) {
+        fprintf(stderr, "Error reading from file %s.\n", full_path);
+        free(full_path);
         ro_close(file);
+        closedir(dir);
+        exit(EXIT_FAILURE);
+      }
+      if (ro_close(file) != 0) {
+        free(full_path);
+        closedir(dir);
+        fprintf(stderr, "Error closing the file.\n");
+        exit(EXIT_FAILURE);
       }
       free(full_path);
     }
   }
 
-  closedir(dir);
-  return EXIT_SUCCESS;
+  if (closedir(dir) != 0) {
+    fprintf(stderr, "Error closing the directory.\n");
+    exit(EXIT_FAILURE);
+  }
+  return EXIT_SUCCESS;  // Successful completion
 }
 
 
