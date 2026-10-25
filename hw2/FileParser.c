@@ -247,6 +247,9 @@ static void InsertContent(HashTable* tab, char* content) {
     }
     cur_ptr++;
   }
+  if (word_start != NULL) {
+    AddWordPosition(tab, word_start, word_start - content);
+  }
 }
 
 static void AddWordPosition(HashTable* tab, char* word,

@@ -46,9 +46,8 @@ void DocTable_Free(DocTable* table) {
   Verify333(table != NULL);
 
   // STEP 1.
-
-
-
+  HashTable_Free(table->id_to_name, &free);
+  HashTable_Free(table->name_to_id, &free);
   free(table);
 }
 
@@ -68,24 +67,37 @@ DocID_t DocTable_Add(DocTable* table, char* doc_name) {
   // STEP 2.
   // Check to see if the document already exists.  Then make a copy of the
   // doc_name and allocate space for the new ID.
-
-
+  if (HashTable_Find(table->name_to_id, FNVHash64((unsigned char*) doc_name, strlen(doc_name)), &old_kv)) {
+    return *(DocID_t*) old_kv.value;
+  }
+  doc_copy = (char*) malloc(strlen(doc_name) + 1);
+  if (doc_copy == NULL) {
+    return INVALID_DOCID;
+  }
+  strcpy(doc_copy, doc_name);
+  doc_id = (DocID_t*) malloc(sizeof(DocID_t));
+  if (doc_id == NULL) {
+    free(doc_copy);
+    return INVALID_DOCID;
+  }
 
   *doc_id = table->max_id;
   table->max_id++;
 
   // STEP 3.
   // Set up the key/value for the id->name mapping, and do the insert.
-
-
+  kv.key = *doc_id;
+  kv.value = (HTValue_t) doc_copy;
+  HashTable_Insert(table->id_to_name, kv, NULL);
 
   // STEP 4.
   // Set up the key/value for the name->id, and do the insert.
   // Be careful about how you calculate the key for this mapping.
   // You want to be sure that how you do this is consistent with
   // the provided code.
-
-
+  kv.key = FNVHash64((unsigned char*) doc_name, strlen(doc_name));
+  kv.value = (HTValue_t) doc_id;
+  HashTable_Insert(table->name_to_id, kv, NULL);
 
   return *doc_id;
 }
@@ -100,10 +112,12 @@ DocID_t DocTable_GetDocID(DocTable* table, char* doc_name) {
 
   // STEP 5.
   // Try to find the passed-in doc in name_to_id table.
+  key = FNVHash64((unsigned char*) doc_name, strlen(doc_name));
+  if (HashTable_Find(table->name_to_id, key, &kv)) {
+    return *(DocID_t*) kv.value;
+  }
 
-
-
-  return INVALID_DOCID;  // you may need to change this return value
+  return INVALID_DOCID;
 }
 
 char* DocTable_GetDocName(DocTable* table, DocID_t doc_id) {
@@ -117,10 +131,11 @@ char* DocTable_GetDocName(DocTable* table, DocID_t doc_id) {
   // and either return the string (i.e., the (char* )
   // saved in the value field for that key) or
   // NULL if the key isn't in the table.
+  if (HashTable_Find(table->id_to_name, doc_id, &kv)) {
+    return (char*) kv.value;
+  }
 
-
-
-  return NULL;  // you may need to change this return value
+  return NULL;
 }
 
 HashTable* DT_GetIDToNameTable(DocTable* table) {
