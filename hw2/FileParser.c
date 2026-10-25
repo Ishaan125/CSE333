@@ -228,6 +228,7 @@ static void InsertContent(HashTable* tab, char* content) {
   // AddWordPosition() helper with appropriate arguments, e.g.,
   //     AddWordPosition(tab, word_start, pos);
 
+  word_start = NULL;  // Reset word_start to NULL at the beginning
   while (*cur_ptr != '\0') {
     if (isalpha((unsigned char) *cur_ptr)) {
       // Start of a word

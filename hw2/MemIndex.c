@@ -105,8 +105,6 @@ void MemIndex_AddPostingList(MemIndex* index, char* word, DocID_t doc_id,
   // STEP 1.
   // Remove this early return.  We added this in here so that your unittests
   // would pass even if you haven't finished your MemIndex implementation.
-  return;
-
 
   // First, we have to see if the passed-in word already exists in
   // the inverted index.
@@ -122,8 +120,20 @@ void MemIndex_AddPostingList(MemIndex* index, char* word, DocID_t doc_id,
     //       mapping.
     //   (3) insert the new WordPostings into the inverted index (ie, into
     //       the "index" table).
+    wp = malloc(sizeof(WordPostings));
+    Verify333(wp != NULL);
 
+    // (1) Allocate memory for the word field.
+    wp->word = word;
 
+    // (2) Allocate a new hashtable for the docID->postings mapping.
+    wp->postings = HashTable_Allocate(HASHTABLE_INITIAL_NUM_BUCKETS);
+    Verify333(wp->postings != NULL);
+
+    // (3) Insert the new WordPostings into the inverted index.
+    mi_kv.key = key;
+    mi_kv.value = wp;
+    HashTable_Insert(index, mi_kv, &unused);
 
   } else {
     // Yes, this word already exists in the inverted index.  There's no need
@@ -152,6 +162,9 @@ void MemIndex_AddPostingList(MemIndex* index, char* word, DocID_t doc_id,
   // The entry's key is this docID and the entry's value
   // is the "postings" (ie, word positions list) we were passed
   // as an argument.
+  postings_kv.key = doc_id;
+  postings_kv.value = postings;
+  HashTable_Insert(wp->postings, postings_kv, &unused);
 }
 
 LinkedList* MemIndex_Search(MemIndex* index, char* query[], int query_len) {
@@ -174,8 +187,34 @@ LinkedList* MemIndex_Search(MemIndex* index, char* query[], int query_len) {
   // each document that matches, allocate and initialize a SearchResult
   // structure (the initial computed rank is the number of times the word
   // appears in that document).  Finally, append the SearchResult onto ret_list.
+  ret_list = LinkedList_Allocate();
+  key = FNVHash64((unsigned char*) query[0], strlen(query[0]));
+  if (!HashTable_Find(index, key, &kv)) {
+    // The word is not in the inverted index.
+    LinkedList_Free(ret_list, (LLPayloadFreeFnPtr)free);
+    return NULL;
+  }
+  wp = (WordPostings*) kv.value;
+  HTIterator* it = HTIterator_Allocate(wp->postings);
+  Verify333(it != NULL);
 
+  while (HTIterator_IsValid(it)) {
+    HTKeyValue_t posting;
+    SearchResult* result;
 
+    Verify333(HTIterator_Get(it, &posting));
+
+    result = (SearchResult*) malloc(sizeof(SearchResult));
+    Verify333(result != NULL);
+
+    result->doc_id = posting.key;
+    result->rank = LinkedList_NumElements((LinkedList*) posting.value);
+
+    LinkedList_Append(ret_list, (LLPayload_t) result);
+    HTIterator_Next(it);
+  }
+
+  HTIterator_Free(it);
 
   // Great; we have our search results for the first query
   // word.  If there is only one query word, we're done!
@@ -195,8 +234,12 @@ LinkedList* MemIndex_Search(MemIndex* index, char* query[], int query_len) {
     // Look up the next query word (query[i]) in the inverted index.
     // If there are no matches, it means the overall query
     // should return no documents, so free ret_list and return NULL.
-
-
+    key = FNVHash64((unsigned char*) query[i], strlen(query[i]));
+    if (!HashTable_Find(index, key, &kv)) {
+      LinkedList_Free(ret_list, (LLPayloadFreeFnPtr)free);
+      return NULL;
+    }
+    wp = (WordPostings*) kv.value;
 
     // STEP 6.
     // There are matches.  We're going to iterate through
@@ -213,6 +256,20 @@ LinkedList* MemIndex_Search(MemIndex* index, char* query[], int query_len) {
     Verify333(ll_it != NULL);
     num_docs = LinkedList_NumElements(ret_list);
     for (j = 0; j < num_docs; j++) {
+      SearchResult* result;
+      HTKeyValue_t posting;
+
+      LLIterator_Get(ll_it, (LLPayload_t*) &result);
+
+      // Check to see if this docID is in the set of matches for query[i].
+      if (HashTable_Find(wp->postings, result->doc_id, &posting)) {
+        // Yes, it is.  Update the rank and move on to the next docID.
+        result->rank += LinkedList_NumElements((LinkedList*) posting.value);
+        LLIterator_Next(ll_it);
+      } else {
+        // No, it isn't.  Remove this docID from the search result list.
+        LLIterator_Remove(ll_it, (LLPayloadFreeFnPtr)free);
+      }
     }
     LLIterator_Free(ll_it);
 
