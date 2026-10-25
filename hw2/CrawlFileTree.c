@@ -121,7 +121,7 @@ static void HandleDir(char* dirpath, DIR* d, DocTable** doctable,
       malloc(sizeof(struct entry_st) * entries_capacity);
   Verify333(entries != NULL);
 
-  int i;
+  int i = 0;
   int path_name_len;
   struct dirent* dirent;
   struct stat st;
@@ -134,13 +134,15 @@ static void HandleDir(char* dirpath, DIR* d, DocTable** doctable,
   // Change/add to this loop to use the "readdir()" system call to
   // read the directory entries in the loop ("man 3 readdir").
   // Exit out of the loop when we reach the end of the directory.
-  for (i = 0 ; false; i++) {
+  while ((dirent = readdir(d)) != NULL) {
     // STEP 2.
     // If the directory entry is named "." or "..", ignore it.  Use the C
     // "continue" expression to begin the next iteration of the loop.  What
     // field in the dirent could we use to find out the name of the entry?
     // How do you compare strings in C?
-
+    if (strcmp(dirent->d_name, ".") == 0 || strcmp(dirent->d_name, "..") == 0) {
+      continue;
+    }
 
     //
     // Record the name and directory status.
@@ -187,7 +189,17 @@ static void HandleDir(char* dirpath, DIR* d, DocTable** doctable,
       // using HandleDir() in our second pass.
       //
       // If it is neither, skip the file.
+      if (S_ISREG(st.st_mode)) {
+        entries[i].is_dir = false;
+      } else if (S_ISDIR(st.st_mode)) {
+        entries[i].is_dir = true;
+      } else {
+        // Skip the file.
+        free(entries[i].path_name);
+        continue;
+      }
     }
+    i++;
   }  // end iteration over directory contents ("first pass").
 
   // Sort the directory's metadata alphabetically.
@@ -222,13 +234,15 @@ static void HandleFile(char* file_path, DocTable** doctable,
   // STEP 4.
   // Invoke ParseIntoWordPositionsTable() to build the word hashtable out
   // of the file.
-
-
+  char* file_contents = ReadFileToString(file_path, &file_len);
+  tab = ParseIntoWordPositionsTable(file_contents);
+  if (tab == NULL) {
+    return;
+  }
 
   // STEP 5.
   // Invoke DocTable_Add() to register the new file with the doctable.
-
-
+  doc_id = DocTable_Add(*doctable, file_path);
 
   // Loop through the newly-built hash table.
   it = HTIterator_Allocate(tab);
@@ -241,8 +255,9 @@ static void HandleFile(char* file_path, DocTable** doctable,
     // Use HTIterator_Remove() to extract the next WordPositions structure out
     // of the hashtable. Then, use MemIndex_AddPostingList() to add the word,
     // document ID, and positions linked list into the inverted index.
-
-
+    HTIterator_Remove(it, &kv);
+    wp = (WordPositions*) kv.value;
+    MemIndex_AddPostingList(*index, wp->word, doc_id, wp->positions);
 
     // Since we've transferred ownership of the memory associated with both
     // the "word" and "positions" field of this WordPositions structure, and
