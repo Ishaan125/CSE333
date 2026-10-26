@@ -57,6 +57,17 @@ int main(int argc, char** argv) {
   // Note that you should make sure the fomatting of your
   // searchshell output exactly matches our solution binaries
   // to get full points on this part.
+  DocTable* dt = NULL;
+  MemIndex* mi = NULL;
+  printf("Indexing '%s'\n", argv[1]);
+  if (!CrawlFileTree(argv[1], &dt, &mi)) {
+    fprintf(stderr, "Error crawling file tree\n");
+    exit(EXIT_FAILURE);
+  }
+  ProcessQueries(dt, mi);
+  DocTable_Free(dt);
+  MemIndex_Free(mi);
+
   return EXIT_SUCCESS;
 }
 
@@ -73,8 +84,82 @@ static void Usage(void) {
 }
 
 static void ProcessQueries(DocTable* dt, MemIndex* mi) {
+  char* line = NULL;
+  printf("enter query:\n");
+
+  // Input Loop using GetNextLine
+  while (GetNextLine(stdin, &line) != -1) {
+    if (line == NULL) {
+      continue;
+    }
+    for (int i = 0; line[i] != '\0'; i++) {
+      line[i] = tolower((unsigned char) line[i]);
+    }
+
+    // Maintain a fixed-size or dynamic array of char* pointers
+    char* words[128];
+    int num_words = 0;
+    char* saveptr = NULL;
+
+    char* token = strtok_r(line, " \t\r\n", &saveptr);
+    while (token != NULL) {
+      words[num_words++] = token;
+      token = strtok_r(NULL, " \t\r\n", &saveptr);
+      if (num_words >= 128) {
+        break;
+      }
+    }
+
+    if (num_words > 0) {
+      // Search the MemIndex for the query words and print results
+      LinkedList* results = MemIndex_Search(mi, words, num_words);
+      if (results != NULL) {
+        LLIterator* iter = LLIterator_Allocate(results);
+        if (LLIterator_IsValid(iter)) {
+          while (LLIterator_IsValid(iter)) {
+            SearchResult* current;
+            LLIterator_Get(iter, (LLPayload_t*) &current);
+            char* filename = DocTable_GetDocName(dt, current->doc_id);
+            printf("  %s (%d)\n", filename, current->rank);
+            LLIterator_Next(iter);
+          }
+        }
+        LLIterator_Free(iter);
+        LinkedList_Free(results, &free);
+      }
+    }
+
+    // Clean up input buffer & prompt for the next line
+    free(line);
+    line = NULL;
+    printf("enter query:\n");
+  }
+
+  if (line != NULL) {
+    free(line);
+  }
 }
 
 static int GetNextLine(FILE* f, char** ret_str) {
-  return -1;  // you may need to change this return value
+  int i = 0;
+  int c;
+  int bufsize = 1024;
+  char* buf = (char*) malloc(bufsize);
+  Verify333(buf != NULL);
+  while ((c = fgetc(f)) != EOF && c != '\n') {
+    buf[i++] = (char) c;
+    if (i >= bufsize - 1) {
+      bufsize *= 2;
+      buf = (char*) realloc(buf, bufsize);
+      Verify333(buf != NULL);
+    }
+  }
+  if (c == EOF && i == 0) {
+    free(buf);
+    *ret_str = NULL;
+    return -1;
+  }
+  buf[i] = '\0';
+  *ret_str = buf;
+  return i;
 }
