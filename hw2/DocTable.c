@@ -59,7 +59,7 @@ int DocTable_NumDocs(DocTable* table) {
 DocID_t DocTable_Add(DocTable* table, char* doc_name) {
   char* doc_copy;
   DocID_t* doc_id;
-  DocID_t res;
+  // DocID_t res;
   HTKeyValue_t kv, old_kv;
 
   Verify333(table != NULL);
@@ -105,7 +105,7 @@ DocID_t DocTable_Add(DocTable* table, char* doc_name) {
 DocID_t DocTable_GetDocID(DocTable* table, char* doc_name) {
   HTKey_t key;
   HTKeyValue_t kv;
-  DocID_t res;
+  // DocID_t res;
 
   Verify333(table != NULL);
   Verify333(doc_name != NULL);

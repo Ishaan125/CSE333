@@ -199,7 +199,6 @@ static void HandleDir(char* dirpath, DIR* d, DocTable** doctable,
         continue;
       }
     }
-    i++;
   }  // end iteration over directory contents ("first pass").
 
   // Sort the directory's metadata alphabetically.
