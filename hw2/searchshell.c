@@ -89,25 +89,26 @@ static void ProcessQueries(DocTable* dt, MemIndex* mi) {
 
   // Input Loop using GetNextLine
   while (GetNextLine(stdin, &line) != -1) {
-    if (line == NULL) {
-      continue;
-    }
     for (int i = 0; line[i] != '\0'; i++) {
       line[i] = tolower((unsigned char) line[i]);
     }
 
-    // Maintain a fixed-size or dynamic array of char* pointers
-    char* words[128];
+    // Maintain a dynamically sized array of char* pointers.
+    int capacity = 128;
+    char** words = (char**) malloc(sizeof(char*) * capacity);
+    Verify333(words != NULL);
     int num_words = 0;
     char* saveptr = NULL;
 
     char* token = strtok_r(line, " \t\r\n", &saveptr);
     while (token != NULL) {
+      if (num_words == capacity) {
+        capacity *= 2;
+        words = (char**) realloc(words, sizeof(char*) * capacity);
+        Verify333(words != NULL);
+      }
       words[num_words++] = token;
       token = strtok_r(NULL, " \t\r\n", &saveptr);
-      if (num_words >= 128) {
-        break;
-      }
     }
 
     if (num_words > 0) {
@@ -130,6 +131,7 @@ static void ProcessQueries(DocTable* dt, MemIndex* mi) {
     }
 
     // Clean up input buffer & prompt for the next line
+    free(words);
     free(line);
     line = NULL;
     printf("enter query:\n");
