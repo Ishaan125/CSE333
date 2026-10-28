@@ -116,14 +116,12 @@ static void ProcessQueries(DocTable* dt, MemIndex* mi) {
       LinkedList* results = MemIndex_Search(mi, words, num_words);
       if (results != NULL) {
         LLIterator* iter = LLIterator_Allocate(results);
-        if (LLIterator_IsValid(iter)) {
-          while (LLIterator_IsValid(iter)) {
-            SearchResult* current;
-            LLIterator_Get(iter, (LLPayload_t*) &current);
-            char* filename = DocTable_GetDocName(dt, current->doc_id);
-            printf("  %s (%d)\n", filename, current->rank);
-            LLIterator_Next(iter);
-          }
+        while (LLIterator_IsValid(iter)) {
+          SearchResult* current;
+          LLIterator_Get(iter, (LLPayload_t*) &current);
+          char* filename = DocTable_GetDocName(dt, current->doc_id);
+          printf("  %s (%d)\n", filename, current->rank);
+          LLIterator_Next(iter);
         }
         LLIterator_Free(iter);
         LinkedList_Free(results, &free);

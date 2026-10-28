@@ -198,6 +198,10 @@ static void HandleDir(char* dirpath, DIR* d, DocTable** doctable,
         free(entries[i].path_name);
         continue;
       }
+      i++;
+    } else {
+      // Skip entries that couldn't be processed by stat().
+      free(entries[i].path_name);
     }
   }  // end iteration over directory contents ("first pass").
 
