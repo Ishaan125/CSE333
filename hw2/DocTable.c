@@ -67,14 +67,15 @@ DocID_t DocTable_Add(DocTable* table, char* doc_name) {
   // STEP 2.
   // Check to see if the document already exists.  Then make a copy of the
   // doc_name and allocate space for the new ID.
-  if (HashTable_Find(table->name_to_id, FNVHash64((unsigned char*) doc_name, strlen(doc_name)), &old_kv)) {
+  if (HashTable_Find(table->name_to_id,
+    FNVHash64((unsigned char*) doc_name, strlen(doc_name)), &old_kv)) {
     return *(DocID_t*) old_kv.value;
   }
   doc_copy = (char*) malloc(strlen(doc_name) + 1);
   if (doc_copy == NULL) {
     return INVALID_DOCID;
   }
-  strcpy(doc_copy, doc_name);
+  snprintf(doc_copy, strlen(doc_name) + 1, "%s", doc_name);
   doc_id = (DocID_t*) malloc(sizeof(DocID_t));
   if (doc_id == NULL) {
     free(doc_copy);

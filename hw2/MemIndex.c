@@ -263,11 +263,11 @@ LinkedList* MemIndex_Search(MemIndex* index, char* query[], int query_len) {
 
       // Check to see if this docID is in the set of matches for query[i].
       if (HashTable_Find(wp->postings, result->doc_id, &posting)) {
-        // Yes, it is.  Update the rank and move on to the next docID.
+        // Update the rank and move on to the next docID.
         result->rank += LinkedList_NumElements((LinkedList*) posting.value);
         LLIterator_Next(ll_it);
       } else {
-        // No, it isn't.  Remove this docID from the search result list.
+        // Remove this docID from the search result list.
         LLIterator_Remove(ll_it, (LLPayloadFreeFnPtr)free);
       }
     }

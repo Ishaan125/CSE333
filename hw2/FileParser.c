@@ -119,14 +119,14 @@ char* ReadFileToString(const char* file_name, int* size) {
     if (num_read == -1) {
       if (errno == EAGAIN || errno == EINTR) {
         continue;
-      } else {
+      } else {  // Non-recoverable error.
         free(buf);
         close(fd);
         return NULL;
       }
     } else if (num_read == 0) {
       break;
-    } 
+    }
     left_to_read -= num_read;
   }
 
@@ -239,7 +239,6 @@ static void InsertContent(HashTable* tab, char* content) {
     } else {
       // Boundary character
       if (word_start != NULL) {
-        // End of a word
         *cur_ptr = '\0';  // Null-terminate the word
         DocPositionOffset_t pos = word_start - content;
         AddWordPosition(tab, word_start, pos);
@@ -248,7 +247,7 @@ static void InsertContent(HashTable* tab, char* content) {
     }
     cur_ptr++;
   }
-  if (word_start != NULL) {
+  if (word_start != NULL) {  // Last word at the end of the content
     AddWordPosition(tab, word_start, word_start - content);
   }
 }
