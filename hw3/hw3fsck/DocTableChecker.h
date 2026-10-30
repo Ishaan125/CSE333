@@ -1,0 +1,52 @@
+/*
+ * Copyright ©2026 Justin Hsia. All rights reserved.
+ * Permission is hereby granted to students registered for University of
+ * Washington CSE 333 for use solely during Autumn Quarter 2026 for
+ * purposes of the course. No other use, copying, distribution, or
+ * modification is permitted without prior written consent. Copyrights
+ * for third-party components of this work must be honored. Instructors
+ * interested in reusing these course materials should contact the
+ * authors.
+ *
+ * Generating code using AI (e.g., chatbot, agent) is forbidden for 333
+ * assignments. Reach out to the course staff if you have any questions!
+ */
+
+#ifndef HW3_HW3FSCK_DOCTABLECHECKER_H_
+#define HW3_HW3FSCK_DOCTABLECHECKER_H_
+
+#include <stdint.h>  // for uint32_t, etc.
+
+#include <cstdio>    // for (FILE *)
+
+#include "HashTableChecker.h"
+#include "Utils.h"
+
+namespace hw3 {
+
+// A DocTableChecker (a derived class of HashTableChecker) is used to
+// read the single docID-->docname "doctable" within the index file.
+class DocTableChecker : public HashTableChecker {
+ public:
+  // Construct a new DocTableChecker at a specified offset within
+  // an index file.
+  //
+  // Arguments:
+  // - f: an open (FILE*) for the underlying index file.  The
+  //   constructed  object takes ownership of the (FILE*) and will
+  //   fclose() it on destruction.
+  // - offset: the `doctable`'s byte offset within the file.
+  DocTableChecker(FILE* f, int32_t offset, int32_t len);
+
+  // Check a DocTableElement.
+  // Returns true if the element seems correct, false otherwise.
+  virtual bool CheckElement(int32_t element_offset,
+                            int32_t bucket_number);
+
+ private:
+  DISALLOW_COPY_AND_ASSIGN(DocTableChecker);
+};
+
+}  // namespace hw3
+
+#endif  // HW3_HW3FSCK_DOCTABLECHECKER_H_
