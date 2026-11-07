@@ -9,9 +9,13 @@
 #include <map>
 #include <string>
 
+// Helper function to read a value of type T from an input stream
+// Returns true if the read was successful, false otherwise
 template <typename T>
 bool ReadValue(std::ifstream& in, T* const output);
 
+// Reads a file and counts occurrences of each word,
+// printing the results to stdout. Usage: ./ex8 <input_file>
 int main(int argc, char* argv[]) {
   if (argc != 2) {
     std::cerr << "Usage: " << argv[0] << " <input_file>" << std::endl;
@@ -24,6 +28,7 @@ int main(int argc, char* argv[]) {
     return EXIT_FAILURE;
   }
 
+  // Use a map to count occurrences of each word
   std::map<std::string, int> word_count;
   std::string word;
   while (ReadValue(file, &word)) {
@@ -36,6 +41,7 @@ int main(int argc, char* argv[]) {
     return EXIT_FAILURE;
   }
 
+  // Print the word counts
   for (const auto& pair : word_count) {
     std::cout << pair.first << " " << pair.second << std::endl;
   }
