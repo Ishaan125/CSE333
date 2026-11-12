@@ -182,11 +182,22 @@ int WriteIndex(MemIndex* mi, DocTable* dt, const char* file_name) {
 
   // STEP 1.
   // Write the memindex.
-
+  int mi_bytes = WriteMemIndex(f, mi, cur_pos);
+  if (mi_bytes == kFailedWrite) {
+    fclose(f);
+    unlink(file_name);  // delete the file
+    return kFailedWrite;
+  }
+  cur_pos += mi_bytes;
 
   // STEP 2.
   // Finally, backtrack to write the index header and write it.
-
+  int header_bytes = WriteHeader(f, dt_bytes, mi_bytes);
+  if (header_bytes == kFailedWrite) {
+    fclose(f);
+    unlink(file_name);  // delete the file
+    return kFailedWrite;
+  }
 
   // Clean up and return the total amount written.
   fclose(f);
@@ -222,7 +233,9 @@ static int WriteHeader(FILE* f, int doctable_bytes, int memidx_bytes) {
   // read from the index file using fread().
   // Seek to the start of the doctable.
   CRC32 crc;
-
+  if (fseek(f, sizeof(IndexFileHeader), SEEK_SET) != 0) {
+    return kFailedWrite;
+  }
 
   // Write the header fields.  Be sure to convert the fields to
   // network order before writing them!
@@ -276,6 +289,20 @@ static int WriteHashTable(FILE* f, IndexFileOffset_t offset, HashTable* ht,
   // bucket, but you won't write a bucket.
   for (int i = 0; i < ht->num_buckets; i++) {
     // STEP 4.
+    int record_bytes = WriteHTBucketRecord(f, record_pos,
+                                        LinkedList_NumElements(ht->buckets[i]),
+                                        bucket_pos);
+    if (record_bytes == kFailedWrite) {
+      return kFailedWrite;
+    }
+    if (LinkedList_NumElements(ht->buckets[i]) > 0) {
+      int bucket_bytes = WriteHTBucket(f, bucket_pos, ht->buckets[i], fn);
+      if (bucket_bytes == kFailedWrite) {
+        return kFailedWrite;
+      }
+      bucket_pos += bucket_bytes;
+    }
+    record_pos += record_bytes;
   }
 
   // Calculate and return the total number of bytes written.
@@ -288,7 +315,8 @@ static int WriteHTBucketRecord(FILE* f,
                                IndexFileOffset_t bucket_offset) {
   // STEP 5.
   // Initialize a BucketRecord in network byte order.
-
+  BucketRecord record(num_elts, bucket_offset);
+  record.ToDiskFormat();
 
   // fseek() to where we want to write this record.
   if (fseek(f, offset, SEEK_SET) != 0) {
@@ -297,7 +325,9 @@ static int WriteHTBucketRecord(FILE* f,
 
   // STEP 6.
   // Write the BucketRecord.
-
+  if (fwrite(&record, sizeof(BucketRecord), 1, f) != 1) {
+    return kFailedWrite;
+  }
 
   // Calculate and return how many bytes we wrote.
   return sizeof(BucketRecord);
@@ -331,11 +361,17 @@ static int WriteHTBucket(FILE* f, IndexFileOffset_t offset, LinkedList* li,
     // STEP 7.
     // fseek() to the where the ElementPositionRecord should be written,
     // then fwrite() it in network order.
-
+    if (fseek(f, record_pos, SEEK_SET) != 0) {
+      LLIterator_Free(it);
+      return kFailedWrite;
+    }
 
     // STEP 8.
     // Write the element itself, using fn.
-
+    if (fn(f, element_pos, reinterpret_cast<HTKeyValue_t*>(LLIterator_Get(it, nullptr))) == kFailedWrite) {
+      LLIterator_Free(it);
+      return kFailedWrite;
+    }
 
     // Advance to the next element in the chain, updating our offsets.
     record_pos += sizeof(ElementPositionRecord);
