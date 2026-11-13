@@ -31,6 +31,7 @@ namespace hw3 {
 // Helper function declarations and constants.
 
 static constexpr int kFailedWrite = -1;
+static constexpr int kBufferSize = 4096;
 
 // Helper function to write the docid->filename mapping from the
 // DocTable "dt" into file "f", starting at byte offset "offset".
@@ -237,6 +238,21 @@ static int WriteHeader(FILE* f, int doctable_bytes, int memidx_bytes) {
     return kFailedWrite;
   }
 
+  char buff[kBufferSize];  // 4096 B
+  int remaining = doctable_bytes + memidx_bytes;
+  while (remaining > 0) {
+    size_t chunk = static_cast<size_t>(remaining < kBufferSize ?
+      remaining : kBufferSize);
+    size_t bytes_read = fread(buff, 1, chunk, f);
+    if (bytes_read != chunk) {
+      return kFailedWrite;
+    }
+    for (size_t i = 0; i < bytes_read; i++) {
+      crc.FoldByteIntoCRC(static_cast<uint8_t>(buff[i]));
+    }
+    remaining -= static_cast<int>(bytes_read);
+  }
+
   // Write the header fields.  Be sure to convert the fields to
   // network order before writing them!
   IndexFileHeader header(kMagicNumber, crc.GetFinalCRC(),
@@ -290,8 +306,7 @@ static int WriteHashTable(FILE* f, IndexFileOffset_t offset, HashTable* ht,
   for (int i = 0; i < ht->num_buckets; i++) {
     // STEP 4.
     int record_bytes = WriteHTBucketRecord(f, record_pos,
-                                        LinkedList_NumElements(ht->buckets[i]),
-                                        bucket_pos);
+      LinkedList_NumElements(ht->buckets[i]), bucket_pos);
     if (record_bytes == kFailedWrite) {
       return kFailedWrite;
     }
@@ -365,17 +380,27 @@ static int WriteHTBucket(FILE* f, IndexFileOffset_t offset, LinkedList* li,
       LLIterator_Free(it);
       return kFailedWrite;
     }
+    
+    ElementPositionRecord record(element_pos);
+    record.ToDiskFormat();
+    if (fwrite(&record, sizeof(ElementPositionRecord), 1, f) != 1) {
+      LLIterator_Free(it);
+      return kFailedWrite;
+    }
 
     // STEP 8.
     // Write the element itself, using fn.
-    if (fn(f, element_pos, reinterpret_cast<HTKeyValue_t*>(LLIterator_Get(it, nullptr))) == kFailedWrite) {
+    HTKeyValue_t* kv = nullptr;
+    LLIterator_Get(it, reinterpret_cast<LLPayload_t*>(&kv));
+    int element_bytes = fn(f, element_pos, kv);
+    if (element_bytes == kFailedWrite) {     
       LLIterator_Free(it);
       return kFailedWrite;
     }
 
     // Advance to the next element in the chain, updating our offsets.
     record_pos += sizeof(ElementPositionRecord);
-    element_pos += 1;  // you may need to change this logic
+    element_pos += element_bytes;
     LLIterator_Next(it);
   }
   LLIterator_Free(it);
@@ -394,8 +419,7 @@ static int WriteDocIDToDocnameFn(FILE* f, IndexFileOffset_t offset,
                                  HTKeyValue_t* kv) {
   // STEP 9.
   // Determine the file name length
-  int16_t file_name_bytes = kFailedWrite;  // you may need to change this logic
-
+  int16_t file_name_bytes = static_cast<int16_t>(strlen(reinterpret_cast<char*>(kv->value)));
 
   // fwrite() the docid from "kv".  Remember to convert to
   // disk format before writing.
@@ -414,11 +438,13 @@ static int WriteDocIDToDocnameFn(FILE* f, IndexFileOffset_t offset,
   // fwrite() the file name.  We don't write the null-terminator from the
   // string, just the characters, since we've already written a length
   // field for the string.
-
+  if (fwrite(kv->value, sizeof(char), file_name_bytes, f) != file_name_bytes) {
+    return kFailedWrite;
+  }
 
   // STEP 11.
   // Calculate and return the total amount written.
-  return kFailedWrite;  // you may need to change this return value
+  return file_name_bytes + sizeof(DoctableElementHeader);
 }
 
 // This write_element_fn is used to write a DocID + position list
@@ -440,20 +466,35 @@ static int WriteDocIDToPositionListFn(FILE* f,
   // STEP 12.
   // Write the header, in disk format.
   // You'll need to fseek() to the right location in the file.
+  if (fseek(f, offset, SEEK_SET) != 0) {
+    return kFailedWrite;
+  }
 
+  DocIDElementHeader header(doc_id, num_positions);
+  header.ToDiskFormat();
+  if (fwrite(&header, sizeof(DocIDElementHeader), 1, f) != 1) {
+    return kFailedWrite;
+  }
 
   // Loop through the positions list, writing each position out.
-  DocIDElementPosition position;
   LLIterator* it = LLIterator_Allocate(positions);
   Verify333(it != nullptr);
   for (int i = 0; i < num_positions; i++) {
     // STEP 13.
     // Get the next position from the list.
-
+    LLPayload_t payload = nullptr;
+    LLIterator_Get(it, &payload);
+    DocPositionOffset_t pos =
+      static_cast<DocPositionOffset_t>(reinterpret_cast<uintptr_t>(payload));
 
     // STEP 14.
     // Truncate to 32 bits, then convert it to network order and write it out.
-
+    DocIDElementPosition position(pos);
+    position.ToDiskFormat();
+    if (fwrite(&position.position, sizeof(DocPositionOffset_t), 1, f) != 1) {
+      LLIterator_Free(it);
+      return kFailedWrite;
+    }
 
     // Advance to the next position.
     LLIterator_Next(it);
@@ -462,9 +503,8 @@ static int WriteDocIDToPositionListFn(FILE* f,
 
   // STEP 15.
   // Calculate and return the total amount of data written.
-
-
-  return kFailedWrite;  // you may need to change this return value
+  return sizeof(DocIDElementHeader) +
+    static_cast<int>(sizeof(DocIDElementPosition) * num_positions);
 }
 
 // This write_element_fn is used to write a WordPostings
@@ -480,7 +520,7 @@ static int WriteWordToPostingsFn(FILE* f,
 
   // STEP 16.
   // Prepare the wordlen field.
-  int16_t word_bytes = kFailedWrite;  // you may need to change this logic
+  int16_t word_bytes = static_cast<int16_t>(strlen(wp->word));
 
   // Write the nested DocID->positions hashtable (i.e., the "docID
   // table" element in the diagrams).  Use WriteHashTable() to do it,
@@ -499,17 +539,26 @@ static int WriteWordToPostingsFn(FILE* f,
   // STEP 17.
   // Write the header, in network order, in the right place in the file.
   WordPostingsHeader header(word_bytes, ht_bytes);
-
-
+  header.ToDiskFormat();
+  if (fseek(f, offset, SEEK_SET) != 0) {
+    return kFailedWrite;
+  }
+  if (fwrite(&header, sizeof(WordPostingsHeader), 1, f) != 1) {
+    return kFailedWrite;
+  }
 
   // STEP 18.
   // Write the word itself, excluding the null terminator, in the right
   // place in the file.
-
-
+  if (fseek(f, offset + sizeof(WordPostingsHeader), SEEK_SET) != 0) {
+    return kFailedWrite;
+  }
+  if (fwrite(wp->word, sizeof(char), word_bytes, f) != static_cast<size_t>(word_bytes)) {
+    return kFailedWrite;
+  }
 
   // STEP 19.
   // Calculate and return the total amount of data written.
-  return kFailedWrite;  // you may need to change this return value
+  return sizeof(WordPostingsHeader) + word_bytes + ht_bytes;
 }
 }  // namespace hw3
