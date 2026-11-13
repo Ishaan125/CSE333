@@ -19,6 +19,7 @@
 #include <list>
 #include <string>
 #include <vector>
+#include <map>
 
 extern "C" {
   #include "libhw1/CSE333.h"
@@ -28,6 +29,7 @@ using std::list;
 using std::sort;
 using std::string;
 using std::vector;
+using std::map;
 
 namespace hw3 {
 
@@ -82,7 +84,34 @@ QueryProcessor::ProcessQuery(const vector<string>& query) const {
   // STEP 1.
   // (the only step in this file)
   vector<QueryProcessor::QueryResult> final_result;
+  map<string, int> ranks;
+  map<string, int> matched_words;
+  for (const auto& word : query) {
+    for (int i = 0; i < array_len_; i++) {
+      DocIDTableReader* dtr = itr_array_[i]->LookupWord(word);
+      if (dtr != nullptr) {
+        list<DocIDElementHeader> doc_id_list = dtr->GetDocIDList();
+        for (const auto& entry : doc_id_list) {
+          string doc_name;
+          if (!dtr_array_[i]->LookupDocID(entry.doc_id, &doc_name)) {
+            continue;
+          }
+          ranks[doc_name] += entry.num_positions;
+          matched_words[doc_name]++;
+        }
+        delete dtr;
+      }
+    }
+  }
 
+  for (const auto& entry : ranks) {
+    if (matched_words[entry.first] == static_cast<int>(query.size())) {
+      QueryProcessor::QueryResult result;
+      result.document_name = entry.first;
+      result.rank = entry.second;
+      final_result.push_back(result);
+    }
+  }
 
   // Sort the final results.
   sort(final_result.begin(), final_result.end());
