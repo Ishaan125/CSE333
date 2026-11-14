@@ -71,10 +71,6 @@ HashTableReader::LookupElementPositions(HTKey_t hash_key) const {
   // Read the "element positions" fields from the "bucket" header into
   // the returned list.  Be sure to insert into the list in the
   // correct order (i.e., append to the end of the list).
-  if (bucket_rec.chain_num_elements == 0) {
-    return ret_val;
-  }
-
   for (int i = 0; i < bucket_rec.chain_num_elements; i++) {
     Verify333(fseek(file_, bucket_rec.position + i *
       sizeof(ElementPositionRecord), SEEK_SET) == 0);

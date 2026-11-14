@@ -60,7 +60,8 @@ bool DocIDTableReader::LookupDocID(
       // std::list<DocPositionOffset_t>.  Be sure to push in the right
       // order, adding to the end of the list as you extract
       // successive positions.
-      Verify333(fseek(file_, curr + sizeof(DocIDElementHeader), SEEK_SET) == 0);
+      Verify333(fseek(file_, curr + sizeof(DocIDElementHeader), SEEK_SET) ==
+        0);
       for (int i = 0; i < curr_header.num_positions; i++) {
         DocIDElementPosition pos;
         Verify333(fread(&pos, sizeof(DocIDElementPosition), 1, file_) == 1);

@@ -380,7 +380,7 @@ static int WriteHTBucket(FILE* f, IndexFileOffset_t offset, LinkedList* li,
       LLIterator_Free(it);
       return kFailedWrite;
     }
-    
+
     ElementPositionRecord record(element_pos);
     record.ToDiskFormat();
     if (fwrite(&record, sizeof(ElementPositionRecord), 1, f) != 1) {
@@ -393,7 +393,7 @@ static int WriteHTBucket(FILE* f, IndexFileOffset_t offset, LinkedList* li,
     HTKeyValue_t* kv = nullptr;
     LLIterator_Get(it, reinterpret_cast<LLPayload_t*>(&kv));
     int element_bytes = fn(f, element_pos, kv);
-    if (element_bytes == kFailedWrite) {     
+    if (element_bytes == kFailedWrite) {
       LLIterator_Free(it);
       return kFailedWrite;
     }
@@ -419,7 +419,8 @@ static int WriteDocIDToDocnameFn(FILE* f, IndexFileOffset_t offset,
                                  HTKeyValue_t* kv) {
   // STEP 9.
   // Determine the file name length
-  int16_t file_name_bytes = static_cast<int16_t>(strlen(reinterpret_cast<char*>(kv->value)));
+  int16_t file_name_bytes =
+    static_cast<int16_t>(strlen(reinterpret_cast<char*>(kv->value)));
 
   // fwrite() the docid from "kv".  Remember to convert to
   // disk format before writing.
@@ -553,7 +554,8 @@ static int WriteWordToPostingsFn(FILE* f,
   if (fseek(f, offset + sizeof(WordPostingsHeader), SEEK_SET) != 0) {
     return kFailedWrite;
   }
-  if (fwrite(wp->word, sizeof(char), word_bytes, f) != static_cast<size_t>(word_bytes)) {
+  if (fwrite(wp->word, sizeof(char), word_bytes, f) !=
+    static_cast<size_t>(word_bytes)) {
     return kFailedWrite;
   }
 

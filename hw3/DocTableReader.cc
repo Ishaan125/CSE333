@@ -54,7 +54,8 @@ bool DocTableReader::LookupDocID(const DocID_t& doc_id,
     // Slurp the next docid out of the element.
     Verify333(fseek(file_, curr_el_offset, SEEK_SET) == 0);
     DoctableElementHeader curr_header;
-    Verify333(fread(&curr_header, sizeof(DoctableElementHeader), 1, file_) == 1);
+    Verify333(fread(&curr_header, sizeof(DoctableElementHeader), 1, file_) ==
+      1);
     curr_header.ToHostFormat();
 
     // Is it a match?
