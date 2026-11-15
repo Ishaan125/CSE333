@@ -16,17 +16,15 @@ namespace intlist333 {
 // a doubly linked list
 class LinkedIntList : public IntList {
  public:
-  // Destructor should be kept default
-  // since smart pointers should clean
-  // everything up for us
-  LinkedIntList();
+  LinkedIntList();  // default constructor
 
-  ~LinkedIntList() override = default;
+  ~LinkedIntList() override = default;  // empty destructor
 
-  LinkedIntList(const LinkedIntList&) = delete;
+  LinkedIntList(const LinkedIntList&) = delete;  // delete cctor
 
-  LinkedIntList& operator=(const LinkedIntList&) = delete;
+  LinkedIntList& operator=(const LinkedIntList&) = delete;  // delete op=
 
+  // Implement the virtual functions from IntList
   int num_elements() const override;
 
   void Push(const int payload) override;
@@ -39,14 +37,12 @@ class LinkedIntList : public IntList {
 
  private:
   int num_elements_;
-  // Note that these should be modified
-  // to use smart pointers at some point
   struct Node {
     int payload;
-    std::unique_ptr<Node> next;
+    std::unique_ptr<Node> next;  // smart pointer
     Node* prev;
   };
-  std::unique_ptr<Node> head_;
+  std::unique_ptr<Node> head_;  // smart pointer
   Node* tail_;
 };
 
