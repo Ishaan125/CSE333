@@ -14,6 +14,11 @@
 
 #include <cstdlib>    // for EXIT_SUCCESS, EXIT_FAILURE
 #include <iostream>   // for std::cout, std::cerr, etc.
+#include <sstream>    // for std::stringstream
+#include <string>     // for std::string
+#include <vector>     // for std::vector
+#include <list>       // for std::list
+#include <cctype>     // for std::tolower
 
 #include "QueryProcessor.h"
 
@@ -85,11 +90,43 @@ int main(int argc, char** argv) {
   if (argc < 2) {
     Usage(argv[0]);
   }
+  std::list<std::string> index_files;
+  for (int i = 1; i < argc; i++) {
+    index_files.push_back(argv[i]);
+  }
+  hw3::QueryProcessor qp(index_files);
 
-  // STEP 1:
-  // Implement filesearchshell!
-  // Probably want to write some helper methods ...
-  while (1) { }
+  while (true) {
+    std::cout << "Enter query: ";
+    std::string line;
+    if (!std::getline(std::cin, line)) {
+      // Exit cleanly on EOF
+      break;
+    }
+    // Parse line into lowercase words
+    std::stringstream ss(line);
+    std::vector<std::string> words;
+    std::string token;
+    while (ss >> token) {
+      for (char& c : token) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+      }
+      words.push_back(token);
+    }
+    // Skip empty queries (e.g., user just pressed Enter)
+    if (words.empty()) {
+      continue;
+    }
+    auto results = qp.ProcessQuery(words);
+    if (results.empty()) {
+      std::cout << "  [no results]" << std::endl;
+    } else {
+      for (const auto& result : results) {
+        std::cout << "  " << result.document_name << " (" << result.rank << ")"
+                  << std::endl;
+      }
+    }
+  }
 
   return EXIT_SUCCESS;
 }
