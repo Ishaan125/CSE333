@@ -30,6 +30,19 @@ using std::endl;
 // - prog_name: Name of the program
 static void Usage(char* prog_name);
 
+// Constructs the list of index filenames from command-line arguments.
+static std::list<std::string> GetIndexFiles(int argc, char** argv);
+
+// Parses a query line into lowercase whitespace-separated words.
+static std::vector<std::string> ParseQuery(const std::string& line);
+
+// Prints the result of a query.
+static void PrintResults(
+    const std::vector<hw3::QueryProcessor::QueryResult>& results);
+
+// Runs the interactive query loop.
+static void RunShell(hw3::QueryProcessor* query_processor);
+
 // Your job is to implement the entire filesearchshell.cc
 // functionality. We're essentially giving you a blank screen to work
 // with; you need to figure out an appropriate design, to decompose
@@ -86,51 +99,75 @@ static void Usage(char* prog_name);
 // a stringstream gets the job done too.)
 //
 // Good luck, and write beautiful code!
+
+// Main method for search shell.
 int main(int argc, char** argv) {
   if (argc < 2) {
     Usage(argv[0]);
   }
-  std::list<std::string> index_files;
-  for (int i = 1; i < argc; i++) {
-    index_files.push_back(argv[i]);
-  }
+  std::list<std::string> index_files = GetIndexFiles(argc, argv);
   hw3::QueryProcessor qp(index_files);
-
-  while (true) {
-    std::cout << "Enter query: ";
-    std::string line;
-    if (!std::getline(std::cin, line)) {
-      // Exit cleanly on EOF
-      break;
-    }
-    // Parse line into lowercase words
-    std::stringstream ss(line);
-    std::vector<std::string> words;
-    std::string token;
-    while (ss >> token) {
-      for (char& c : token) {
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-      }
-      words.push_back(token);
-    }
-    // Skip empty queries (e.g., user just pressed Enter)
-    if (words.empty()) {
-      continue;
-    }
-    auto results = qp.ProcessQuery(words);
-    if (results.empty()) {
-      std::cout << "  [no results]" << std::endl;
-    } else {
-      for (const auto& result : results) {
-        std::cout << "  " << result.document_name << " (" << result.rank << ")"
-                  << std::endl;
-      }
-    }
-  }
+  RunShell(&qp);
 
   return EXIT_SUCCESS;
 }
 
+// Returns a list of index files from the command line arguments.
+static std::list<std::string> GetIndexFiles(int argc, char** argv) {
+  std::list<std::string> index_files;
+  for (int i = 1; i < argc; i++) {
+    index_files.push_back(argv[i]);
+  }
+  return index_files;
+}
+
+// Parses a query line into lowercase whitespace-separated words.
+static std::vector<std::string> ParseQuery(const std::string& line) {
+  std::stringstream ss(line);
+  std::vector<std::string> words;
+  std::string token;
+  while (ss >> token) {
+    for (char& c : token) {
+      c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    words.push_back(token);
+  }
+  return words;
+}
+
+// Prints the result of a query.
+static void PrintResults(
+    const std::vector<hw3::QueryProcessor::QueryResult>& results) {
+  if (results.empty()) {
+    std::cout << "  [no results]" << std::endl;
+    return;
+  }
+
+  for (const auto& result : results) {
+    std::cout << "  " << result.document_name << " (" << result.rank << ")"
+              << endl;
+  }
+}
+
+// Runs the interactive query loop.
+static void RunShell(hw3::QueryProcessor* query_processor) {
+  while (true) {
+    std::cout << "Enter query: ";
+    std::string line;
+    if (!std::getline(std::cin, line)) {
+      break;
+    }
+
+    std::vector<std::string> words = ParseQuery(line);
+    if (words.empty()) {
+      continue;
+    }
+
+    PrintResults(query_processor->ProcessQuery(words));
+  }
+}
+
+// Error usage message for the client to see
 static void Usage(char* prog_name) {
   cerr << "Usage: " << prog_name << " [index files+]" << endl;
   exit(EXIT_FAILURE);
