@@ -91,7 +91,7 @@ QueryProcessor::ProcessQuery(const vector<string>& query) const {
       DocIDTableReader* dtr = itr_array_[i]->LookupWord(word);
       if (dtr != nullptr) {
         list<DocIDElementHeader> doc_id_list = dtr->GetDocIDList();
-        for (const auto& entry : doc_id_list) {
+        for (const auto& entry : doc_id_list) {  // get doc ids and their ranks
           string doc_name;
           if (!dtr_array_[i]->LookupDocID(entry.doc_id, &doc_name)) {
             continue;
@@ -104,6 +104,7 @@ QueryProcessor::ProcessQuery(const vector<string>& query) const {
     }
   }
 
+  // loop and check if the document has matched all the words in the query.
   for (const auto& entry : ranks) {
     if (matched_words[entry.first] == static_cast<int>(query.size())) {
       QueryProcessor::QueryResult result;

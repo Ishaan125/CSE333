@@ -112,7 +112,6 @@ int main(int argc, char** argv) {
   return EXIT_SUCCESS;
 }
 
-// Returns a list of index files from the command line arguments.
 static std::list<std::string> GetIndexFiles(int argc, char** argv) {
   std::list<std::string> index_files;
   for (int i = 1; i < argc; i++) {
@@ -121,7 +120,6 @@ static std::list<std::string> GetIndexFiles(int argc, char** argv) {
   return index_files;
 }
 
-// Parses a query line into lowercase whitespace-separated words.
 static std::vector<std::string> ParseQuery(const std::string& line) {
   std::stringstream ss(line);
   std::vector<std::string> words;
@@ -135,9 +133,8 @@ static std::vector<std::string> ParseQuery(const std::string& line) {
   return words;
 }
 
-// Prints the result of a query.
 static void PrintResults(
-    const std::vector<hw3::QueryProcessor::QueryResult>& results) {
+  const std::vector<hw3::QueryProcessor::QueryResult>& results) {
   if (results.empty()) {
     std::cout << "  [no results]" << std::endl;
     return;
@@ -145,11 +142,10 @@ static void PrintResults(
 
   for (const auto& result : results) {
     std::cout << "  " << result.document_name << " (" << result.rank << ")"
-              << endl;
+      << endl;
   }
 }
 
-// Runs the interactive query loop.
 static void RunShell(hw3::QueryProcessor* query_processor) {
   while (true) {
     std::cout << "Enter query: ";
@@ -167,7 +163,6 @@ static void RunShell(hw3::QueryProcessor* query_processor) {
   }
 }
 
-// Error usage message for the client to see
 static void Usage(char* prog_name) {
   cerr << "Usage: " << prog_name << " [index files+]" << endl;
   exit(EXIT_FAILURE);

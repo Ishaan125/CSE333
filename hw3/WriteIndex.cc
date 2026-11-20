@@ -245,7 +245,7 @@ static int WriteHeader(FILE* f, int doctable_bytes, int memidx_bytes) {
       remaining : kBufferSize);
     size_t bytes_read = fread(buff, 1, chunk, f);
     if (bytes_read != chunk) {
-      return kFailedWrite;
+      return kFailedWrite;  // failed to read the expected number of bytes
     }
     for (size_t i = 0; i < bytes_read; i++) {
       crc.FoldByteIntoCRC(static_cast<uint8_t>(buff[i]));
@@ -439,7 +439,8 @@ static int WriteDocIDToDocnameFn(FILE* f, IndexFileOffset_t offset,
   // fwrite() the file name.  We don't write the null-terminator from the
   // string, just the characters, since we've already written a length
   // field for the string.
-  if (fwrite(kv->value, sizeof(char), file_name_bytes, f) != file_name_bytes) {
+  if (fwrite(kv->value, sizeof(char), static_cast<size_t>(file_name_bytes), f)
+    != static_cast<size_t>(file_name_bytes)) {
     return kFailedWrite;
   }
 
@@ -554,7 +555,7 @@ static int WriteWordToPostingsFn(FILE* f,
   if (fseek(f, offset + sizeof(WordPostingsHeader), SEEK_SET) != 0) {
     return kFailedWrite;
   }
-  if (fwrite(wp->word, sizeof(char), word_bytes, f) !=
+  if (fwrite(wp->word, sizeof(char), static_cast<size_t>(word_bytes), f) !=
     static_cast<size_t>(word_bytes)) {
     return kFailedWrite;
   }
