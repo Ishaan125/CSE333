@@ -1,0 +1,32 @@
+{
+   SHARED_LIBRARY_STILL_REACHABLE
+   Memcheck:Leak
+   match-leak-kinds: reachable
+	 ...
+   fun:_dl_open
+}
+{
+   SHARED_LIBRARY_EXCEPTION_HANDLER
+   Memcheck:Leak
+   match-leak-kinds: reachable
+	 ...
+   fun:_dl_catch_exception
+   fun:_dl_catch_error
+}
+{
+	 SHARED_LIBRARY_OPEN_MODE
+   Memcheck:Leak
+   match-leak-kinds: reachable
+	 ...
+   fun:__libc_dlopen_mode
+}
+{
+	 PTHREAD_OVERHEAD
+   Memcheck:Leak
+   match-leak-kinds: possible
+	 ...
+   fun:pthread_create*
+   fun:_ZN3hw410ThreadPoolC1Ej
+   fun:_ZN3hw410HttpServer3RunEv
+   fun:main
+}
