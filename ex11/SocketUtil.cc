@@ -7,9 +7,9 @@
 
 #include <unistd.h>
 
-#include <cstdio>
 #include <cstring>
 #include <iostream>
+#include <cerrno>
 
 using std::cerr;
 using std::endl;
@@ -41,12 +41,12 @@ int Listen(char* portnum, int* sock_family) {
   int listen_fd = -1;
   // Try each address returned until we successfully create a listening socket
   for (struct addrinfo* r = res; r != nullptr; r = r->ai_next) {
-    listen_fd = socket(r->ai_family, SOCK_STREAM, 0);  // Create a TCP socket
+    listen_fd = socket(r->ai_family, r->ai_socktype, r->ai_protocol);
     if (listen_fd < 0) {
       continue;
     }
 
-    if (bind(listen_fd, r->ai_addr, r->ai_addrlen) < 0 || 
+    if (bind(listen_fd, r->ai_addr, r->ai_addrlen) < 0 ||
       listen(listen_fd, kListenBacklog) < 0) {
       close(listen_fd);
       listen_fd = -1;
