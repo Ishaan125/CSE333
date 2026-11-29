@@ -6,10 +6,11 @@
 #include "SocketUtil.h"
 
 #include <unistd.h>
+#include <netdb.h>
 
+#include <cerrno>
 #include <cstring>
 #include <iostream>
-#include <cerrno>
 
 using std::cerr;
 using std::endl;
