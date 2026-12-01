@@ -69,7 +69,7 @@ bool ServerSocket::BindAndListen(int ai_family, int* const listen_fd) {
   hints.ai_flags = AI_PASSIVE | AI_V4MAPPED | AI_ALL;  // For server socket
 
   struct addrinfo* res = nullptr;
-  int ret_val = getaddrinfo(nullptr, std::to_string(port_).c_str(), 
+  int ret_val = getaddrinfo(nullptr, std::to_string(port_).c_str(),
     &hints, &res);
   if (ret_val != 0 || res == nullptr) {
     if (res != nullptr) {
@@ -115,8 +115,8 @@ bool ServerSocket::Accept(int* const accepted_fd,
                           string* const server_dns_name) const {
   // STEP 2:
 
-  if (accepted_fd == nullptr || client_addr == nullptr || 
-    client_port == nullptr || client_dns_name == nullptr || 
+  if (accepted_fd == nullptr || client_addr == nullptr ||
+    client_port == nullptr || client_dns_name == nullptr ||
     server_addr == nullptr || server_dns_name == nullptr) {
     std::cerr << "Accept: Invalid input parameters." << std::endl;
     return false;
@@ -126,7 +126,7 @@ bool ServerSocket::Accept(int* const accepted_fd,
   struct sockaddr_storage client_sockaddr;
   socklen_t client_sockaddr_len = sizeof(client_sockaddr);
   *accepted_fd = accept(listen_sock_fd_,
-    reinterpret_cast<struct sockaddr*>(&client_sockaddr), 
+    reinterpret_cast<struct sockaddr*>(&client_sockaddr),
     &client_sockaddr_len);
   if (*accepted_fd < 0) {
     if (errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK) {
@@ -135,6 +135,7 @@ bool ServerSocket::Accept(int* const accepted_fd,
     }
   }
 
+  // Get the client address and port
   char c_addr_buf[INET6_ADDRSTRLEN];
   if (client_sockaddr.ss_family == AF_INET) {
     auto* v4 = reinterpret_cast<struct sockaddr_in*>(&client_sockaddr);
@@ -151,6 +152,7 @@ bool ServerSocket::Accept(int* const accepted_fd,
   }
   *client_addr = c_addr_buf;
 
+  // Get the client DNS name
   char c_dns_buf[NI_MAXHOST];
   if (getnameinfo(reinterpret_cast<struct sockaddr*>(&client_sockaddr),
     client_sockaddr_len, c_dns_buf, NI_MAXHOST, nullptr, 0, 0) == 0) {
@@ -159,6 +161,7 @@ bool ServerSocket::Accept(int* const accepted_fd,
     *client_dns_name = *client_addr;
   }
 
+  // Get the server address and DNS name
   struct sockaddr_storage server_sockaddr;
   socklen_t server_sockaddr_len = sizeof(server_sockaddr);
   if (getsockname(*accepted_fd,
@@ -169,6 +172,7 @@ bool ServerSocket::Accept(int* const accepted_fd,
     return false;
   }
 
+  // Get the server address
   char s_addr_buf[INET6_ADDRSTRLEN];
   if (server_sockaddr.ss_family == AF_INET) {
     auto* v4 = reinterpret_cast<struct sockaddr_in*>(&server_sockaddr);
@@ -183,6 +187,7 @@ bool ServerSocket::Accept(int* const accepted_fd,
   }
   *server_addr = s_addr_buf;
 
+  // Get the server DNS name
   char s_dns_buf[NI_MAXHOST];
   if (getnameinfo(reinterpret_cast<struct sockaddr*>(&server_sockaddr),
     server_sockaddr_len, s_dns_buf, NI_MAXHOST,

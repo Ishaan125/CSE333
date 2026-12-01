@@ -53,9 +53,28 @@ bool HttpConnection::GetNextRequest(HttpRequest* const request) {
   // next time the caller invokes GetNextRequest()!
 
   // STEP 1:
+  if (request == nullptr) {
+    return false;
+  }
 
+  size_t pos = buffer_.find(kHeaderEnd);
+  while (pos == string::npos) {  // Keep reading from the socket
+    unsigned char buf[4096];
+    int bytes_read = WrappedRead(fd_, buf, sizeof(buf));
+    if (bytes_read <= 0) {
+      return false;  // Connection dropped or unrecoverable read error
+    }
+    buffer_.append(reinterpret_cast<const char*>(buf), bytes_read);
+    pos = buffer_.find(kHeaderEnd);  // Check for complete request header now
+  }
 
-  return false;  // you may need to change this return value
+  // Extract the complete request and
+  // keep any remaining bytes in the buffer for subsequent pipelined requests
+  string raw_request = buffer_.substr(0, pos + kHeaderEndLen);
+  buffer_ = buffer_.substr(pos + kHeaderEndLen);
+
+  *request = ParseRequest(raw_request);
+  return true;
 }
 
 bool HttpConnection::WriteResponse(const HttpResponse& response) const {
@@ -93,8 +112,40 @@ HttpRequest HttpConnection::ParseRequest(const string& request) const {
   // Note: If a header is malformed, skip that line.
 
   // STEP 2:
+  vector<string> lines;
+  boost::iter_split(lines, request, boost::algorithm::first_finder("\r\n"));
+  if (lines.empty()) {
+    return req;
+  }
 
+  // Parse the request line like "GET /foo/bar HTTP/1.1"
+  vector<string> first_line;
+  boost::trim(lines[0]);
+  boost::split(first_line, lines[0], boost::is_any_of(" \t"),
+    boost::token_compress_on);  // Split on whitespace and compress whitespace
+  if (first_line.size() >= 2) {
+    req.set_uri(first_line[1]);  // The second token is the URI
+  }
 
+  // Parse remaining header lines: "Header-Name: Header-Value"
+  for (size_t i = 1; i < lines.size(); i++) {
+    if (lines[i].empty()) {
+      continue;
+    }
+    size_t colon_pos = lines[i].find(':');
+    
+    if (colon_pos != string::npos && colon_pos != 0) {
+      string header_name = lines[i].substr(0, colon_pos);
+      string header_val = lines[i].substr(colon_pos + 1);
+      boost::trim(header_name);
+      boost::trim(header_val);
+      boost::to_lower(header_name);
+
+      if (!header_name.empty()) {
+        req.AddHeader(header_name, header_val);
+      }
+    }
+  }
   return req;
 }
 

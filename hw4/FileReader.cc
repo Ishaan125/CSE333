@@ -50,8 +50,18 @@ bool FileReader::ReadFile(string* const contents) {
   // HttpUtils.h above the MallocDeleter class for details.
 
   // STEP 1:
+  if (contents == nullptr || !IsPathSafe(basedir_, full_file)) {
+    return false;
+  }
 
+  int size = 0;
+  char* file_buf = ReadFileToString(full_file.c_str(), &size);
+  if (file_buf == nullptr) {
+    return false;
+  }
 
+  *contents = std::string(file_buf, size);  // Copy into the output parameter
+  free(file_buf);
   return true;
 }
 
