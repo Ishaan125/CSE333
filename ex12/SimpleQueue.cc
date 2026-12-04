@@ -1,3 +1,8 @@
+// Ishaan Srivastava
+// netid: ishaan03
+// email: ishaan03@uw.edu
+// Copyright 2026, Ishaan Srivastava
+
 /*
  * Copyright ©2026 Justin Hsia. All rights reserved.
  * Permission is hereby granted to students registered for University of
@@ -12,12 +17,16 @@
 #include "SimpleQueue.h"
 
 #include <memory>
+#include <string>
+#include <stdexcept>
 
 using std::string;
 using std::shared_ptr;
 
 SimpleQueue::SimpleQueue() {
-  pthread_mutex_init(&this->mutex_, nullptr);
+  if (pthread_mutex_init(&this->mutex_, nullptr) != 0) {
+    throw std::runtime_error("Failed to initialize mutex");
+  }
   this->size_ = 0;
   this->front_.reset();
   this->end_.reset();
@@ -45,7 +54,7 @@ void SimpleQueue::Enqueue(const string& item) {
 bool SimpleQueue::Dequeue(string* const result) {
   pthread_mutex_lock(&this->mutex_);
   if (this->size_ == 0) {
-    pthread_mutex_unlock(&this->mutex_);
+    pthread_mutex_unlock(&this->mutex_);  // Unlock the mutex before returning
     return false;
   }
   *result = this->front_->item;
@@ -61,11 +70,11 @@ bool SimpleQueue::Dequeue(string* const result) {
 
 int SimpleQueue::Size() const {
   pthread_mutex_lock(&this->mutex_);
-  int size = this->size_;
+  int size = this->size_;  // Store the size in a local variable
   pthread_mutex_unlock(&this->mutex_);
   return size;
 }
 
 bool SimpleQueue::IsEmpty() const {
-  return Size() == 0;
+  return Size() == 0;  // Size() is already thread-safe
 }

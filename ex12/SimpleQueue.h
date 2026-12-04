@@ -1,3 +1,8 @@
+// Ishaan Srivastava
+// netid: ishaan03
+// email: ishaan03@uw.edu
+// Copyright 2026, Ishaan Srivastava
+
 /*
  * Copyright ©2026 Justin Hsia. All rights reserved.
  * Permission is hereby granted to students registered for University of
@@ -14,6 +19,7 @@
 
 #include <memory>
 #include <string>
+#include <pthread.h>
 
 // A simple FIFO queue class that stores strings
 // Your task: Make SimpleQueue thread safe!
@@ -22,6 +28,11 @@ class SimpleQueue {
   SimpleQueue();
 
   ~SimpleQueue();
+
+  // Delete copy constructor and assignment operator to prevent copying
+  SimpleQueue(const SimpleQueue&) = delete;
+
+  SimpleQueue& operator=(const SimpleQueue&) = delete;
 
   // Enqueues the given item
   void Enqueue(const std::string& item);

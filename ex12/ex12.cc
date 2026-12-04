@@ -1,3 +1,8 @@
+// Ishaan Srivastava
+// netid: ishaan03
+// email: ishaan03@uw.edu
+// Copyright 2026, Ishaan Srivastava
+
 /*
  * Copyright ©2026 Justin Hsia. All rights reserved.
  * Permission is hereby granted to students registered for University of
@@ -80,7 +85,10 @@ void* consumer_thread(void*) {
 }
 
 int main(int argc, char* argv[]) {
-  pthread_mutex_init(&write_lock, nullptr);
+  if (pthread_mutex_init(&write_lock, nullptr) != 0) {
+    std::cerr << "Failed to initialize write lock" << std::endl;
+    return EXIT_FAILURE;
+  }
   // Your task: Make the two producers and the single consumer
   // all run concurrently (hint: use pthreads)
   pthread_t prod1_thread, prod2_thread, cons_thread;  // Thread handles
@@ -88,11 +96,12 @@ int main(int argc, char* argv[]) {
   string c2 = "burbot";
   if (pthread_create(&prod1_thread, nullptr, producer_thread, &c1) != 0) {
     std::cerr << "Failed to create producer thread 1" << std::endl;
+    pthread_mutex_destroy(&write_lock);  // Clean up the mutex before exiting
     return EXIT_FAILURE;
   }
   if (pthread_create(&prod2_thread, nullptr, producer_thread, &c2) != 0) {
     std::cerr << "Failed to create producer thread 2" << std::endl;
-    pthread_join(prod1_thread, nullptr);
+    pthread_join(prod1_thread, nullptr);  // Wait for producer 1 before exiting
     pthread_mutex_destroy(&write_lock);
     return EXIT_FAILURE;
   }
