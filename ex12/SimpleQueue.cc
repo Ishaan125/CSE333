@@ -17,19 +17,21 @@ using std::string;
 using std::shared_ptr;
 
 SimpleQueue::SimpleQueue() {
+  pthread_mutex_init(&this->mutex_, nullptr);
   this->size_ = 0;
   this->front_.reset();
   this->end_.reset();
 }
 
 SimpleQueue::~SimpleQueue() {
-
+  pthread_mutex_destroy(&this->mutex_);
 }
 
 void SimpleQueue::Enqueue(const string& item) {
   shared_ptr<Node> new_node(new Node());
   new_node->next.reset();
   new_node->item = item;
+  pthread_mutex_lock(&this->mutex_);
   if (this->end_) {
     this->end_->next = new_node;
   } else  {
@@ -37,10 +39,13 @@ void SimpleQueue::Enqueue(const string& item) {
   }
   this->end_ = new_node;
   ++this->size_;
+  pthread_mutex_unlock(&this->mutex_);
 }
 
 bool SimpleQueue::Dequeue(string* const result) {
+  pthread_mutex_lock(&this->mutex_);
   if (this->size_ == 0) {
+    pthread_mutex_unlock(&this->mutex_);
     return false;
   }
   *result = this->front_->item;
@@ -50,13 +55,17 @@ bool SimpleQueue::Dequeue(string* const result) {
     this->front_ = this->front_->next;
   }
   --this->size_;
+  pthread_mutex_unlock(&this->mutex_);
   return true;
 }
 
 int SimpleQueue::Size() const {
-  return this->size_;
+  pthread_mutex_lock(&this->mutex_);
+  int size = this->size_;
+  pthread_mutex_unlock(&this->mutex_);
+  return size;
 }
 
 bool SimpleQueue::IsEmpty() const {
-  return this->size_ == 0;
+  return Size() == 0;
 }

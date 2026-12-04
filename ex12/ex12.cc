@@ -24,7 +24,7 @@ using std::string;
 
 static constexpr int kNumFish = 6;
 static SimpleQueue queue;
-static unsigned int seed = time(nullptr);
+static thread_local unsigned int seed = time(nullptr);
 static pthread_mutex_t write_lock;
 
 // Thread safe print that prints the given str on a line
@@ -66,13 +66,47 @@ void consumer() {
   }
 }
 
+// Thread function for producer threads
+void* producer_thread(void* arg) {
+  const string& fish_type = *static_cast<string*>(arg);
+  producer(fish_type);
+  return nullptr;
+}
+
+// Thread function for consumer thread
+void* consumer_thread(void*) {
+  consumer();
+  return nullptr;
+}
+
 int main(int argc, char* argv[]) {
   pthread_mutex_init(&write_lock, nullptr);
   // Your task: Make the two producers and the single consumer
   // all run concurrently (hint: use pthreads)
-  producer("Olympic mudminnow");
-  producer("burbot");
-  consumer();
+  pthread_t prod1_thread, prod2_thread, cons_thread;  // Thread handles
+  string c1 = "Olympic mudminnow";  // Fish type for producer 1
+  string c2 = "burbot";
+  if (pthread_create(&prod1_thread, nullptr, producer_thread, &c1) != 0) {
+    std::cerr << "Failed to create producer thread 1" << std::endl;
+    return EXIT_FAILURE;
+  }
+  if (pthread_create(&prod2_thread, nullptr, producer_thread, &c2) != 0) {
+    std::cerr << "Failed to create producer thread 2" << std::endl;
+    pthread_join(prod1_thread, nullptr);
+    pthread_mutex_destroy(&write_lock);
+    return EXIT_FAILURE;
+  }
+  if (pthread_create(&cons_thread, nullptr, consumer_thread, nullptr) != 0) {
+    std::cerr << "Failed to create consumer thread" << std::endl;
+    pthread_join(prod1_thread, nullptr);
+    pthread_join(prod2_thread, nullptr);
+    pthread_mutex_destroy(&write_lock);
+    return EXIT_FAILURE;
+  }
+
+  pthread_join(prod1_thread, nullptr);
+  pthread_join(prod2_thread, nullptr);
+  pthread_join(cons_thread, nullptr);
 
   pthread_mutex_destroy(&write_lock);
   return EXIT_SUCCESS;
