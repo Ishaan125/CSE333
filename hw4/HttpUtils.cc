@@ -61,9 +61,33 @@ bool IsPathSafe(const string& root_dir, const string& test_file) {
   // path of a file.)
 
   // STEP 1
+  if (root_dir.empty() || test_file.empty()) {
+    return false;
+  }
+  char* abs_root_dir = realpath(root_dir.c_str(), nullptr);
+  char* abs_test_file = realpath(test_file.c_str(), nullptr);
+  if (abs_root_dir == nullptr || abs_test_file == nullptr) {
+    free(abs_root_dir);
+    free(abs_test_file);
+    return false;
+  }
 
+  size_t root_len = strlen(abs_root_dir);
+  size_t test_len = strlen(abs_test_file);
+  bool is_safe = false;
 
-  return true;  // you may want to change this return value
+  if (strncmp(abs_root_dir, abs_test_file, root_len) == 0) {
+    // Handle "/" as root_dir vs normal directory paths
+    if (root_len == 1 && abs_root_dir[0] == '/') {
+      is_safe = test_len > 1;  // check cases like "/" and "/etc/passwd"
+    } else if (test_len > root_len && abs_test_file[root_len] == '/') {
+      is_safe = true;  // prevent cases like test_files and test_files_not_safe
+    }
+  }
+
+  free(abs_root_dir);
+  free(abs_test_file);
+  return is_safe;
 }
 
 string EscapeHtml(const string& from) {
@@ -77,7 +101,11 @@ string EscapeHtml(const string& from) {
   // looked up online.
 
   // STEP 2
-
+  replace_all(ret, "&", "&amp;");
+  replace_all(ret, "<", "&lt;");
+  replace_all(ret, ">", "&gt;");
+  replace_all(ret, "\"", "&quot;");
+  replace_all(ret, "'", "&apos;");
 
   return ret;
 }
