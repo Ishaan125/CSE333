@@ -172,11 +172,22 @@ static void HttpServer_ThrFn(ThreadPool::Task* t) {
 
   // STEP 1:
   HttpRequest rq;
+  HttpConnection hc(hst->client_fd);
   while (!hst->server_->IsShuttingDown()) {
+    if (!hc.GetNextRequest(&rq)) {
+      break;  // Connection dropped or unrecoverable error
+    }
     // If the client requested the server to shut down, do so.
     if (StringStartsWith(rq.uri(), "/quitquitquit")) {
       hst->server_->BeginShutdown();
       break;
+    }
+    HttpResponse resp = ProcessRequest(rq, hst->base_dir, *hst->indices);
+    if (!hc.WriteResponse(resp)) {
+      break;  // Connection dropped or unrecoverable error
+    }
+    if (StringStartsWith(rq.GetHeaderValue("connection"), "close")) {
+      break;  // Client requested that we close the connection
     }
   }
 }
@@ -223,7 +234,64 @@ static HttpResponse ProcessFileRequest(const string& uri,
   string file_name = "";
 
   // STEP 2:
+  URLParser parser;
+  parser.Parse(uri);
+  string path = parser.path();
 
+  // Strip the leading prefix (len 8)
+  if (StringStartsWith(path, "/static/")) {
+    file_name = path.substr(8);
+  }
+
+  // Construct the full filesystem path
+  string full_path = base_dir;
+  if (!full_path.empty() && full_path.back() != '/') {
+    full_path += '/';
+  }
+  full_path += file_name;
+
+  // Verify the resolved path stays inside base_dir
+  if (IsPathSafe(base_dir, full_path)) {
+    FileReader reader(base_dir, file_name);
+    string file_contents;
+    if (reader.ReadFile(&file_contents)) {
+      ret.set_protocol("HTTP/1.1");
+      ret.set_response_code(200);
+      ret.set_message("OK");
+      ret.AppendToBody(file_contents);
+
+      // Determine Content-Type from file suffix
+      string content_type = "application/octet-stream";  // default
+      size_t dot_pos = file_name.rfind('.');
+      if (dot_pos != string::npos) {
+        string ext = file_name.substr(dot_pos);
+        ext = boost::algorithm::to_lower_copy(ext);
+        if (ext == ".html" || ext == ".htm") {
+          content_type = "text/html";
+        } else if (ext == ".jpeg" || ext == ".jpg") {
+          content_type = "image/jpeg";
+        } else if (ext == ".png") {
+          content_type = "image/png";
+        } else if (ext == ".gif") {
+          content_type = "image/gif";
+        } else if (ext == ".css") {
+          content_type = "text/css";
+        } else if (ext == ".js") {
+          content_type = "text/javascript";
+        } else if (ext == ".txt") {
+          content_type = "text/plain";
+        } else if (ext == ".xml") {
+          content_type = "text/xml";
+        } else if (ext == ".ico") {
+          content_type = "image/x-icon";
+        } else if (ext == ".svg") {
+          content_type = "image/svg+xml";
+        }
+      }
+      ret.set_content_type(content_type);
+      return ret;
+    }
+  }
 
   // If you couldn't find the file, return an HTTP 404 error.
   ret.set_protocol("HTTP/1.1");
@@ -261,7 +329,76 @@ static HttpResponse ProcessQueryRequest(const string& uri,
   //    tags!)
 
   // STEP 3:
+  ret.set_protocol("HTTP/1.1");
+  ret.set_response_code(200);
+  ret.set_message("OK");
+  ret.set_content_type("text/html");
 
+  ret.AppendToBody(kThreegleStr);  // Start with the 333gle logo and search box
+
+  // Parse the URI to check for a terms query parameter
+  URLParser parser;
+  parser.Parse(uri);
+  std::map<string, string> args = parser.args();
+  std::map<string, string>::const_iterator it = args.find("terms");
+
+  if (it != args.end() && !it->second.empty()) {
+    string raw_query = it->second;
+    boost::trim(raw_query);
+
+    if (!raw_query.empty()) {
+      // Split the query into lowercase words for QueryProcessor
+      string lower_query = boost::algorithm::to_lower_copy(raw_query);
+      std::vector<string> query_terms;
+      boost::split(query_terms, lower_query, boost::is_any_of(" "),
+        boost::token_compress_on);
+
+      // Query the indices
+      hw3::QueryProcessor qp(indices);
+      std::vector<hw3::QueryProcessor::QueryResult> results =
+          qp.ProcessQuery(query_terms);
+
+      // Escape raw_query before echoing it into HTML to prevent XSS attacks
+      string safe_query = EscapeHtml(raw_query);
+
+      if (results.empty()) {
+        ret.AppendToBody("<p><br>\nNo results found for <b>" + safe_query +
+          "</b>\n<p>\n\n");
+      } else {
+        ret.AppendToBody("<p><br>\n" + std::to_string(results.size()) +
+                         (results.size() == 1 ? " result" : " results") +
+                         " found for <b>" + safe_query + "</b>\n<p>\n\n");
+        ret.AppendToBody("<ul>\n");
+
+        // Ensure base_dir ends with / when stripping it to build /static/ URLs
+        string prefix = base_dir;
+        if (!prefix.empty() && prefix.back() != '/') {
+          prefix += '/';
+        }
+
+        for (const auto& res : results) {
+          string doc_name = res.document_name;
+          string href = doc_name;
+          if (StringStartsWith(doc_name, prefix)) {
+            href = "/static/" + doc_name.substr(prefix.length());
+          } else if (StringStartsWith(doc_name, base_dir)) {
+            string rel = doc_name.substr(base_dir.length());
+            if (!rel.empty() && rel[0] == '/') {
+              rel = rel.substr(1);
+            }
+            href = "/static/" + rel;
+          }
+
+          ret.AppendToBody(" <li> <a href=\"" + href + "\">" +
+                           EscapeHtml(doc_name) + "</a> [" +
+                           std::to_string(res.rank) + "]<br>\n");
+        }
+        ret.AppendToBody("</ul>\n");
+      }
+    }
+  }
+
+  ret.AppendToBody("</body>\n</html>\n");
   return ret;
 }
 
