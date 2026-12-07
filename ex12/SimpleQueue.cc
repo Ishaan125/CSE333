@@ -14,11 +14,11 @@
  * authors.
  */
 
-#include "SimpleQueue.h"
-
 #include <memory>
 #include <string>
 #include <stdexcept>
+
+#include "SimpleQueue.h"
 
 using std::string;
 using std::shared_ptr;
