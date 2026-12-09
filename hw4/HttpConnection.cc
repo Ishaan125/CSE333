@@ -122,7 +122,7 @@ HttpRequest HttpConnection::ParseRequest(const string& request) const {
   vector<string> first_line;
   boost::trim(lines[0]);
   boost::split(first_line, lines[0], boost::is_any_of(" \t"),
-    boost::token_compress_on);  // Split on whitespace and compress whitespace
+      boost::token_compress_on);  // Split on and compress whitespace
   if (first_line.size() >= 2) {
     req.set_uri(first_line[1]);  // The second token is the URI
   }
@@ -133,7 +133,7 @@ HttpRequest HttpConnection::ParseRequest(const string& request) const {
       continue;
     }
     size_t colon_pos = lines[i].find(':');
-    
+
     if (colon_pos != string::npos && colon_pos != 0) {
       string header_name = lines[i].substr(0, colon_pos);
       string header_val = lines[i].substr(colon_pos + 1);

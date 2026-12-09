@@ -105,5 +105,34 @@ static void GetPortAndPath(int argc,
   // - You have at least 1 index, and all indices are readable files
 
   // STEP 1:
-}
+  if (argc < 4) {
+    Usage(argv[0]);
+  }
 
+  // Validate and parse the port number
+  char* endptr = nullptr;
+  int64_t port_val = strtol(argv[1], &endptr, 10);
+  if (argv[1][0] == '\0' || *endptr != '\0' ||
+      port_val <= 0 || port_val > UINT16_MAX) {
+    Usage(argv[0]);
+  }
+  *port = static_cast<uint16_t>(port_val);
+
+  // Verify argv[2] is a readable directory
+  struct stat dir_stat;
+  if (stat(argv[2], &dir_stat) != 0 || !S_ISDIR(dir_stat.st_mode) ||
+      access(argv[2], R_OK) != 0) {
+    Usage(argv[0]);
+  }
+  *path = argv[2];
+
+  // Verify every index argument is a readable regular file
+  for (int i = 3; i < argc; ++i) {
+    struct stat file_stat;
+    if (stat(argv[i], &file_stat) != 0 || !S_ISREG(file_stat.st_mode) ||
+        access(argv[i], R_OK) != 0) {
+      Usage(argv[0]);
+    }
+    indices->push_back(argv[i]);
+  }
+}
