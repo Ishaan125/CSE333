@@ -240,7 +240,7 @@ static HttpResponse ProcessFileRequest(const string& uri,
 
   // Strip the leading prefix (len 8)
   if (StringStartsWith(path, "/static/")) {
-    file_name = path.substr(8);
+    file_name = path.substr(strlen("/static/"));
   }
 
   // Construct the full filesystem path
@@ -339,8 +339,8 @@ static HttpResponse ProcessQueryRequest(const string& uri,
   // Parse the URI to check for a terms query parameter
   URLParser parser;
   parser.Parse(uri);
-  std::map<string, string> args = parser.args();
-  std::map<string, string>::const_iterator it = args.find("terms");
+  map<string, string> args = parser.args();
+  map<string, string>::const_iterator it = args.find("terms");
 
   if (it != args.end() && !it->second.empty()) {
     string raw_query = it->second;
@@ -351,7 +351,7 @@ static HttpResponse ProcessQueryRequest(const string& uri,
       string lower_query = boost::algorithm::to_lower_copy(raw_query);
       std::vector<string> query_terms;
       boost::split(query_terms, lower_query, boost::is_any_of(" "),
-        boost::token_compress_on);
+          boost::token_compress_on);
 
       // Query the indices
       hw3::QueryProcessor qp(indices);
@@ -363,7 +363,7 @@ static HttpResponse ProcessQueryRequest(const string& uri,
 
       if (results.empty()) {
         ret.AppendToBody("<p><br>\nNo results found for <b>" + safe_query +
-          "</b>\n<p>\n\n");
+            "</b>\n<p>\n\n");
       } else {
         ret.AppendToBody("<p><br>\n" + std::to_string(results.size()) +
                          (results.size() == 1 ? " result" : " results") +
@@ -372,24 +372,19 @@ static HttpResponse ProcessQueryRequest(const string& uri,
 
         // Ensure base_dir ends with / when stripping it to build /static/ URLs
         string prefix = base_dir;
-        if (!prefix.empty() && prefix.back() != '/') {
-          prefix += '/';
+        while (prefix.length() > 1 && prefix.back() == '/') {
+          prefix.pop_back();
         }
+        string base_prefix = (prefix == "/") ? "/" : (prefix + "/");
 
         for (const auto& res : results) {
           string doc_name = res.document_name;
           string href = doc_name;
-          if (StringStartsWith(doc_name, prefix)) {
-            href = "/static/" + doc_name.substr(prefix.length());
-          } else if (StringStartsWith(doc_name, base_dir)) {
-            string rel = doc_name.substr(base_dir.length());
-            if (!rel.empty() && rel[0] == '/') {
-              rel = rel.substr(1);
-            }
-            href = "/static/" + rel;
+          if (StringStartsWith(doc_name, base_prefix)) {
+            href = "/static/" + doc_name.substr(base_prefix.length());
           }
 
-          ret.AppendToBody(" <li> <a href=\"" + href + "\">" +
+          ret.AppendToBody(" <li> <a href=\"" + EscapeHtml(href) + "\">" +
                            EscapeHtml(doc_name) + "</a> [" +
                            std::to_string(res.rank) + "]<br>\n");
         }

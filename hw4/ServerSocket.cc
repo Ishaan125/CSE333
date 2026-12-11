@@ -29,11 +29,11 @@ extern "C" {
 #include "libhw1/CSE333.h"
 }
 
-const int kListenBacklog = 10;  // The maximum number of pending connections
-
 using std::string;
 
 namespace hw4 {
+
+const int kListenBacklog = 10;  // The maximum number of pending connections
 
 ServerSocket::ServerSocket(uint16_t port) {
   port_ = port;
@@ -56,7 +56,8 @@ bool ServerSocket::BindAndListen(int ai_family, int* const listen_fd) {
   // and set the ServerSocket data member "listen_sock_fd_"
 
   // STEP 1:
-  if (listen_fd == nullptr) {
+  if (listen_fd == nullptr || (ai_family != AF_INET &&
+      ai_family != AF_INET6 && ai_family != AF_UNSPEC)) {
     std::cerr << "Listen: Invalid input parameters." << std::endl;
     return false;
   }
@@ -104,7 +105,7 @@ bool ServerSocket::BindAndListen(int ai_family, int* const listen_fd) {
   if (*listen_fd < 0) {
     std::cerr << "Listen: unable to create listening socket" << std::endl;
   }
-  return *listen_fd < 0 ? false : true;
+  return *listen_fd >= 0;
 }
 
 bool ServerSocket::Accept(int* const accepted_fd,
@@ -115,8 +116,9 @@ bool ServerSocket::Accept(int* const accepted_fd,
                           string* const server_dns_name) const {
   // STEP 2:
 
-  if (accepted_fd == nullptr || client_addr == nullptr ||
-      client_port == nullptr || client_dns_name == nullptr ||
+  if (listen_sock_fd_ == -1 || accepted_fd == nullptr ||
+      client_addr == nullptr || client_port == nullptr ||
+      client_dns_name == nullptr ||
       server_addr == nullptr || server_dns_name == nullptr) {
     std::cerr << "Accept: Invalid input parameters." << std::endl;
     return false;
@@ -124,15 +126,20 @@ bool ServerSocket::Accept(int* const accepted_fd,
 
   // Accept a new connection on the listening socket
   struct sockaddr_storage client_sockaddr;
-  socklen_t client_sockaddr_len = sizeof(client_sockaddr);
-  *accepted_fd = accept(listen_sock_fd_,
-      reinterpret_cast<struct sockaddr*>(&client_sockaddr),
-      &client_sockaddr_len);
-  if (*accepted_fd < 0) {
-    if (errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK) {
+  socklen_t client_sockaddr_len;
+  while (true) {  // retry loop for accept()
+    client_sockaddr_len = sizeof(client_sockaddr);
+    *accepted_fd = accept(listen_sock_fd_,
+        reinterpret_cast<struct sockaddr*>(&client_sockaddr),
+        &client_sockaddr_len);
+    if (*accepted_fd < 0) {
+      if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) {
+        continue;
+      }
       std::cerr << "Accept: accept failed" << std::endl;
       return false;
     }
+    break;
   }
 
   // Get the client address and port

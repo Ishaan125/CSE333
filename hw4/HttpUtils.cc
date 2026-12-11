@@ -287,6 +287,7 @@ bool ConnectToServer(const string& host_name, uint16_t port_num,
     }
     // Try connecting to the peer.
     if (connect(client_sock, r->ai_addr, r->ai_addrlen) == -1) {
+      close(client_sock);
       continue;
     }
     *client_fd = client_sock;

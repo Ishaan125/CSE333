@@ -34,6 +34,7 @@ namespace hw4 {
 
 static const char* kHeaderEnd = "\r\n\r\n";
 static const int kHeaderEndLen = 4;
+static const int kBufSize = 4096;  // bytes to read at a time from socket
 
 bool HttpConnection::GetNextRequest(HttpRequest* const request) {
   // Use WrappedRead from HttpUtils.cc to read bytes from the socket into the
@@ -59,7 +60,7 @@ bool HttpConnection::GetNextRequest(HttpRequest* const request) {
 
   size_t pos = buffer_.find(kHeaderEnd);
   while (pos == string::npos) {  // Keep reading from the socket
-    unsigned char buf[4096];
+    unsigned char buf[kBufSize];
     int bytes_read = WrappedRead(fd_, buf, sizeof(buf));
     if (bytes_read <= 0) {
       return false;  // Connection dropped or unrecoverable read error
@@ -72,7 +73,6 @@ bool HttpConnection::GetNextRequest(HttpRequest* const request) {
   // keep any remaining bytes in the buffer for subsequent pipelined requests
   string raw_request = buffer_.substr(0, pos + kHeaderEndLen);
   buffer_ = buffer_.substr(pos + kHeaderEndLen);
-
   *request = ParseRequest(raw_request);
   return true;
 }
